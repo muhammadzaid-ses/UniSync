@@ -12,7 +12,7 @@ Future<bool> confirm(
     await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(title, style: type(21, weight: 800)),
+        title: Text(title, style: heading(23)),
         content: Text(text, style: type(14, color: secondary, weight: 500)),
         actions: [
           TextButton(
@@ -46,12 +46,7 @@ class FormBox extends StatelessWidget {
           children: [
             Row(
               children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: type(21, weight: 800, spacing: -.5),
-                  ),
-                ),
+                Expanded(child: Text(title, style: heading(24))),
                 IconButton(
                   tooltip: 'Close',
                   onPressed: () => Navigator.pop(context),

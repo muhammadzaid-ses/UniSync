@@ -1,24 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'campus.dart';
+import 'palette.dart';
 import 'planner.dart';
 
-const ink = Color(0xff122f32),
-    secondary = Color(0xff536d6c),
-    pine = Color(0xff08574d),
-    accent = Color(0xff087764),
-    mint = Color(0xffbaf1ce),
-    ivory = Color(0xfff5f7f4),
-    rule = Color(0xffe1e8e4),
-    white = Colors.white,
-    warning = Color(0xffad4232);
-const swatches = [
-  Color(0xff9fead2),
-  Color(0xffffd4ac),
-  Color(0xffced1ff),
-  Color(0xffffc5cf),
-  Color(0xffb5e1fc),
-];
+export 'palette.dart';
 
 Duration motion(BuildContext context, int milliseconds) =>
     MediaQuery.disableAnimationsOf(context)
@@ -39,44 +25,127 @@ TextStyle type(
   letterSpacing: spacing,
   height: 1.32,
 );
+
+TextStyle heading(double size, {Color color = ink}) => TextStyle(
+  fontFamily: 'Fraunces',
+  fontSize: size,
+  fontWeight: FontWeight.w400,
+  letterSpacing: -size * .034,
+  height: 1.15,
+  color: color,
+);
+
 Widget gap(double height) => SizedBox(height: height);
 Widget space(double width) => SizedBox(width: width);
 BorderRadius curve([double r = 20]) => BorderRadius.circular(r);
 
-ThemeData appTheme() => ThemeData(
-  useMaterial3: true,
-  fontFamily: 'Manrope',
-  scaffoldBackgroundColor: ivory,
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: accent,
-    primary: pine,
-    surface: white,
-  ),
-  textButtonTheme: TextButtonThemeData(
-    style: TextButton.styleFrom(
-      foregroundColor: accent,
-      textStyle: type(14, weight: 800),
+ThemeData appTheme() {
+  final field = OutlineInputBorder(
+    borderRadius: curve(14),
+    borderSide: const BorderSide(color: rule),
+  );
+  return ThemeData(
+    useMaterial3: true,
+    fontFamily: 'Manrope',
+    scaffoldBackgroundColor: beige,
+    colorScheme: scheme,
+    canvasColor: paper,
+    shadowColor: brown,
+    dialogTheme: DialogThemeData(
+      backgroundColor: paper,
+      barrierColor: ink.withValues(alpha: .40),
+      shape: RoundedRectangleBorder(borderRadius: curve(24)),
     ),
-  ),
-  filledButtonTheme: FilledButtonThemeData(
-    style: FilledButton.styleFrom(
-      textStyle: type(14, weight: 800),
-      backgroundColor: pine,
-      foregroundColor: white,
-      shape: RoundedRectangleBorder(borderRadius: curve(14)),
-      minimumSize: const Size(0, 48),
+    popupMenuTheme: PopupMenuThemeData(
+      color: paper,
+      textStyle: type(14),
+      elevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: curve(16),
+        side: const BorderSide(color: rule),
+      ),
     ),
-  ),
-  inputDecorationTheme: InputDecorationTheme(
-    filled: true,
-    fillColor: ivory,
-    border: OutlineInputBorder(
-      borderRadius: curve(14),
-      borderSide: BorderSide.none,
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: brown,
+      contentTextStyle: type(14, color: paper),
+      shape: RoundedRectangleBorder(borderRadius: curve(15)),
     ),
-  ),
-  dividerColor: rule,
-);
+    chipTheme: ChipThemeData(
+      backgroundColor: beige,
+      selectedColor: brown,
+      side: WidgetStateBorderSide.resolveWith(
+        (states) => BorderSide(
+          color: states.contains(WidgetState.selected) ? brown : rule,
+        ),
+      ),
+      shape: RoundedRectangleBorder(borderRadius: curve(12)),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: accent,
+        textStyle: type(14, weight: 800),
+        shape: RoundedRectangleBorder(borderRadius: curve(12)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: brown,
+        textStyle: type(14, weight: 800),
+        backgroundColor: paper,
+        minimumSize: const Size(0, 44),
+        side: const BorderSide(color: rule),
+        shape: RoundedRectangleBorder(borderRadius: curve(14)),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        textStyle: type(14, weight: 800),
+        backgroundColor: brown,
+        foregroundColor: paper,
+        shape: RoundedRectangleBorder(borderRadius: curve(14)),
+        minimumSize: const Size(0, 46),
+        padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: beige,
+      border: field,
+      enabledBorder: field,
+      focusedBorder: field.copyWith(
+        borderSide: const BorderSide(color: accent, width: 1.6),
+      ),
+    ),
+    dividerColor: rule,
+  );
+}
+
+/// Give the text its selected colour explicitly, including on Flutter web.
+class PlannerChoice extends StatelessWidget {
+  const PlannerChoice({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+  final String label;
+  final bool selected;
+  final ValueChanged<bool> onSelected;
+  @override
+  Widget build(BuildContext context) => ChoiceChip(
+    showCheckmark: false,
+    selected: selected,
+    onSelected: onSelected,
+    label: Text(
+      label,
+      style: type(
+        14,
+        color: selected ? paper : brown,
+        weight: selected ? 800 : 600,
+      ),
+    ),
+  );
+}
 
 class Brand extends StatelessWidget {
   const Brand({super.key});
@@ -87,13 +156,17 @@ class Brand extends StatelessWidget {
       Container(
         width: 34,
         height: 34,
-        decoration: BoxDecoration(color: pine, borderRadius: curve(11)),
+        decoration: BoxDecoration(
+          gradient: coverGradient,
+          boxShadow: lift,
+          borderRadius: curve(11),
+        ),
         child: Center(
           child: CustomPaint(size: const Size(22, 22), painter: _Mark()),
         ),
       ),
       space(9),
-      Text('UniSync', style: type(23, weight: 800, spacing: -1.05)),
+      Text('UniSync', style: heading(26)),
     ],
   );
 }
@@ -111,13 +184,9 @@ class _Mark extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeWidth = 4.5
-        ..color = mint,
+        ..color = paper,
     );
-    c.drawCircle(
-      const Offset(19, 2.8),
-      2.5,
-      Paint()..color = const Color(0xffffbc7e),
-    );
+    c.drawCircle(const Offset(19, 2.8), 2.5, Paint()..color = tan);
   }
 
   @override
@@ -131,11 +200,11 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-
     decoration: BoxDecoration(
-      color: white,
+      color: paper,
       border: Border.all(color: rule),
       borderRadius: curve(),
+      boxShadow: lift,
     ),
     child: Material(
       type: MaterialType.transparency,
@@ -176,7 +245,7 @@ class Days extends StatelessWidget {
     ];
     return Container(
       decoration: BoxDecoration(
-        color: white,
+        color: pressed,
         border: Border.all(color: rule),
         borderRadius: curve(18),
       ),
@@ -195,22 +264,26 @@ class Days extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: motion(context, 180),
                     padding: const EdgeInsets.symmetric(
-                      vertical: 10,
+                      vertical: 12,
                       horizontal: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: plan.day == i ? pine : white,
+                      color: plan.day == i ? brown : Colors.transparent,
+                      boxShadow: plan.day == i ? lift : null,
                       borderRadius: curve(13),
                     ),
                     child: Column(
                       children: [
                         FittedBox(
                           child: Text(
-                            weekdays[i].substring(0, 3),
+                            MediaQuery.sizeOf(context).width >= 860 &&
+                                    showMatches
+                                ? weekdays[i]
+                                : weekdays[i].substring(0, 3),
                             style: type(
                               14,
                               weight: 800,
-                              color: plan.day == i ? white : secondary,
+                              color: plan.day == i ? paper : secondary,
                             ),
                           ),
                         ),
@@ -231,8 +304,8 @@ class Days extends StatelessWidget {
                                     color: counts[i] == 0
                                         ? Colors.transparent
                                         : plan.day == i
-                                        ? mint
-                                        : const Color(0xff61b79f),
+                                        ? latte
+                                        : accent,
                                   ),
                                 ),
                             ],
@@ -250,6 +323,82 @@ class Days extends StatelessWidget {
   }
 }
 
+/// Reusable photo cover for setup, free time and the campus sign-in.
+class Cover extends StatelessWidget {
+  const Cover({
+    super.key,
+    required this.child,
+    this.desk = false,
+    this.padding = 22,
+    this.fraction = .70,
+  });
+  final Widget child;
+  final bool desk;
+  final double padding, fraction;
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(borderRadius: curve(24), boxShadow: coverShadow),
+    child: ClipRRect(
+      borderRadius: curve(24),
+      child: Stack(
+        children: [
+          Positioned.fill(child: Campus(desk: desk)),
+          Padding(
+            padding: EdgeInsets.all(padding),
+            child: FractionallySizedBox(
+              widthFactor: fraction,
+              alignment: Alignment.centerLeft,
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class Kicker extends StatelessWidget {
+  final String text;
+  final IconData icon;
+  const Kicker(this.text, this.icon, {super.key});
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: latte, size: 17),
+        space(7),
+        Text(text, style: type(11, weight: 800, spacing: 1.35, color: latte)),
+      ],
+    ),
+  );
+}
+
+class CoverButton extends StatelessWidget {
+  final String label;
+  final VoidCallback tap;
+  final IconData icon;
+  const CoverButton(
+    this.label,
+    this.tap, {
+    super.key,
+    this.icon = Icons.arrow_forward_rounded,
+  });
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    style: FilledButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+      backgroundColor: paper,
+      foregroundColor: brown,
+    ),
+    iconAlignment: IconAlignment.end,
+    icon: Icon(icon, size: 18),
+    onPressed: tap,
+    label: Text(label),
+  );
+}
+
 class MatchCard extends StatelessWidget {
   final Planner plan;
   final Span? hit;
@@ -259,102 +408,128 @@ class MatchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = plan.selected.length;
     final match = hit;
-    return ClipRRect(
-      borderRadius: curve(24),
-      child: Stack(
+    final large = MediaQuery.sizeOf(context).width >= 550;
+    return Cover(
+      padding: large ? 27 : 19,
+      fraction: large ? .67 : .76,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Positioned.fill(child: Campus()),
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: MediaQuery.sizeOf(context).width < 365 ? 16 : 22,
-              vertical: 22,
-            ),
-            child: FractionallySizedBox(
-              widthFactor: .67,
+          Kicker(
+            match == null ? 'NO MATCH' : 'BEST MATCH',
+            Icons.schedule_rounded,
+          ),
+          gap(large ? 22 : 14),
+          AnimatedSwitcher(
+            duration: motion(context, 200),
+            child: Align(
+              key: ValueKey(match?.label),
               alignment: Alignment.centerLeft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FittedBox(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.auto_awesome_rounded,
-                          color: mint,
-                          size: 16,
-                        ),
-                        space(7),
-                        Text(
-                          match == null ? 'NO MATCH' : 'BEST MATCH',
-                          style: type(
-                            11,
-                            color: mint,
-                            weight: 800,
-                            spacing: 1.35,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  gap(11),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    child: Align(
-                      key: ValueKey(match?.label),
-                      alignment: Alignment.centerLeft,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          match?.label ?? 'No shared break',
-                          style: type(
-                            32,
-                            color: white,
-                            weight: 800,
-                            spacing: -1.0,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  gap(4),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      match == null
-                          ? 'Try another day or a shorter slot'
-                          : '${lengthLabel(match.minutes)} free  ·  ${count == 1 ? 'Just you' : '$count people'}',
-                      style: type(
-                        14,
-                        color: const Color(0xffd7f0e6),
-                        weight: 600,
-                      ),
-                    ),
-                  ),
-                  gap(23),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      minimumSize: const Size(0, 44),
-                      backgroundColor: mint,
-                      foregroundColor: ink,
-                      shape: RoundedRectangleBorder(borderRadius: curve(13)),
-                    ),
-                    onPressed: tapped,
-                    icon: Icon(
-                      match != null
-                          ? Icons.add_rounded
-                          : Icons.arrow_forward_rounded,
-                      size: 20,
-                    ),
-                    label: Text(
-                      match != null ? 'Plan session' : 'Next day',
-                      style: type(14, weight: 800),
-                    ),
-                  ),
-                ],
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  match?.label ?? 'No shared break',
+                  style: heading(large ? 42 : 34, color: paper),
+                ),
               ),
             ),
+          ),
+          gap(6),
+          Text(
+            match == null
+                ? 'Try a shorter break or a different day.'
+                : '${lengthLabel(match.minutes)} free  ·  ${count == 1 ? "Just you" : "$count people"}',
+            style: type(14, color: latte, weight: 600),
+          ),
+          gap(large ? 30 : 23),
+          CoverButton(
+            match != null ? 'Plan session' : 'Next day',
+            tapped,
+            icon: match != null
+                ? Icons.add_rounded
+                : Icons.arrow_forward_rounded,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Keep the first visit useful before anyone has a timetable to plot.
+class SetupActions extends StatelessWidget {
+  final VoidCallback add, open;
+  const SetupActions({super.key, required this.add, required this.open});
+  @override
+  Widget build(BuildContext context) {
+    Widget item(
+      String label,
+      String detail,
+      IconData icon,
+      VoidCallback onTap,
+    ) => Semantics(
+      button: true,
+      label: label,
+      hint: detail,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: curve(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 15),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: pressed,
+                  borderRadius: curve(14),
+                ),
+                child: Icon(icon, size: 22, color: brown),
+              ),
+              space(13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: type(15, weight: 800)),
+                    gap(4),
+                    Text(
+                      detail,
+                      style: type(13, weight: 500, color: secondary),
+                    ),
+                  ],
+                ),
+              ),
+              space(6),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: secondary,
+                size: 21,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Compare schedules', style: heading(23)),
+          gap(4),
+          item(
+            'My timetable',
+            'View classes or add a personal schedule.',
+            Icons.calendar_month_outlined,
+            open,
+          ),
+          const Divider(height: 1),
+          item(
+            'Add classmate',
+            'Pick their section to see when you’re both free.',
+            Icons.person_add_alt_1_outlined,
+            add,
           ),
         ],
       ),
@@ -382,10 +557,13 @@ class Availability extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
+    if (p.names.length == 1 && !p.hasWeek(0)) {
+      return SetupActions(add: add, open: () => view(0));
+    }
     final small = MediaQuery.sizeOf(context).width < 360;
-    final left = small ? 90.0 : 112.0;
+    final left = small ? 88.0 : 110.0;
     return Panel(
-      pad: small ? 12 : 17,
+      pad: small ? 13 : 17,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -394,24 +572,25 @@ class Availability extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Compare schedules',
-                  style: type(18, weight: 800, spacing: -.5),
+                  style: heading(small ? 19 : 22),
                 ),
               ),
-              TextButton.icon(
+              TextButton(
                 onPressed: manage,
-                icon: const Icon(Icons.manage_accounts_outlined, size: 18),
-                label: const Text('Manage'),
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                 ),
+                child: const Text('Manage'),
               ),
             ],
           ),
           Text(
-            'Tap a name to compare. Open a timetable for rooms and individual breaks.',
+            p.names.length == 1
+                ? 'Add a classmate to compare free time.'
+                : 'Tap a name to compare. Use the arrow to see classes.',
             style: type(12, weight: 500, color: secondary),
           ),
-          gap(17),
+          gap(18),
           Padding(
             padding: EdgeInsets.only(left: left, right: 30),
             child: Row(
@@ -422,13 +601,48 @@ class Availability extends StatelessWidget {
               ],
             ),
           ),
-          gap(5),
+          gap(6),
           for (final id in p.names.keys) _row(context, id, left),
+          gap(12),
+          Wrap(
+            spacing: 18,
+            runSpacing: 6,
+            children: [
+              for (final (label, color) in [
+                ('Busy', busyFill),
+                ('Shared break', tan),
+              ])
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 15,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: curve(3),
+                      ),
+                    ),
+                    space(6),
+                    Text(label, style: type(12, color: secondary, weight: 600)),
+                  ],
+                ),
+            ],
+          ),
+          gap(16),
+          const Divider(height: 1),
+          gap(10),
           Wrap(
             spacing: 8,
+            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
             children: [
-              TextButton.icon(
+              FilledButton.icon(
                 onPressed: add,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
                 icon: const Icon(Icons.person_add_alt_outlined, size: 18),
                 label: const Text('Add classmate'),
               ),
@@ -436,34 +650,6 @@ class Availability extends StatelessWidget {
                 onPressed: () => view(0),
                 child: const Text('My timetable'),
               ),
-            ],
-          ),
-          gap(6),
-          const Divider(height: 1, color: rule),
-          gap(14),
-          Wrap(
-            spacing: 18,
-            runSpacing: 8,
-            children: [
-              for (final (label, color) in [
-                ('Busy', const Color(0xff99a9ad)),
-                ('Shared break', const Color(0xff82d6b4)),
-              ])
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 11,
-                      height: 11,
-                      decoration: BoxDecoration(
-                        borderRadius: curve(3),
-                        color: color,
-                      ),
-                    ),
-                    space(6),
-                    Text(label, style: type(12, color: secondary, weight: 600)),
-                  ],
-                ),
             ],
           ),
         ],
@@ -502,13 +688,13 @@ class Availability extends StatelessWidget {
                             child: Container(
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: pine,
-                                border: Border.all(color: white, width: 1.3),
+                                color: brown,
+                                border: Border.all(color: paper, width: 1.3),
                               ),
                               child: const Icon(
                                 Icons.check_rounded,
                                 size: 11,
-                                color: white,
+                                color: paper,
                               ),
                             ),
                           ),
@@ -544,7 +730,7 @@ class Availability extends StatelessWidget {
                             height: 18,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                color: const Color(0xfff0f3f3),
+                                color: pressed,
                                 borderRadius: curve(5),
                               ),
                             ),
@@ -555,7 +741,7 @@ class Availability extends StatelessWidget {
                               top: 0,
                               bottom: 0,
                               width: 1,
-                              child: const ColoredBox(color: Color(0xffedf1ef)),
+                              child: const ColoredBox(color: rule),
                             ),
                           if (checked && p.selected.every(p.hasWeek))
                             for (final b in free)
@@ -565,13 +751,13 @@ class Availability extends StatelessWidget {
                                 top: 0,
                                 bottom: 0,
                                 child: Container(
-                                  color: const Color(0x6600bf7b).withAlpha(35),
+                                  color: tan.withValues(alpha: .17),
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 15,
                                   ),
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      color: const Color(0xff93e0c0),
+                                      color: tan,
                                       borderRadius: curve(4),
                                     ),
                                   ),
@@ -586,9 +772,7 @@ class Availability extends StatelessWidget {
                                 height: 18,
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
-                                    color: checked
-                                        ? const Color(0xff99a9ad)
-                                        : rule,
+                                    color: checked ? busyFill : rule,
                                     borderRadius: curve(5),
                                   ),
                                 ),
@@ -605,7 +789,7 @@ class Availability extends StatelessWidget {
                   tooltip: 'View $name',
                   padding: EdgeInsets.zero,
                   onPressed: () => view(id),
-                  icon: const Icon(Icons.chevron_right, size: 19, color: pine),
+                  icon: const Icon(Icons.chevron_right, size: 19, color: brown),
                 ),
               ),
             ],

@@ -8,7 +8,7 @@ html="""<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>UniSync</title>
 <link rel="icon" href="data:image/png;base64,__ICON__">
-<style>html,body{margin:0;background:#f5f7f4;color:#08574d}#progress{font:700 18px system-ui;position:fixed;inset:0;display:grid;align-content:center;justify-items:center;z-index:100000;background:#f5f7f4}#progress span{width:44px;height:5px;border-radius:5px;background:#087764;animation:load .8s infinite alternate;margin-top:14px}@keyframes load{to{transform:scaleX(.4);opacity:.4}}</style>
+<style>html,body{margin:0;background:#f5ebdb;color:#4b2e21}#progress{font:700 18px system-ui;position:fixed;inset:0;display:grid;align-content:center;justify-items:center;z-index:100000;background:#f5ebdb}#progress span{width:44px;height:5px;border-radius:5px;background:#d3a576;animation:load .8s infinite alternate;margin-top:14px}@keyframes load{to{transform:scaleX(.4);opacity:.4}}@media(prefers-reduced-motion:reduce){#progress span{animation:none}}</style>
 </head>
 <body><div role="status" id="progress">UniSync<span></span></div>
 <script>

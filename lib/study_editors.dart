@@ -144,10 +144,9 @@ Future<Object?> editDeadline(BuildContext context, [Deadline? old]) {
               spacing: 8,
               children: [
                 for (final e in [false, true])
-                  ChoiceChip(
-                    label: Text(e ? 'Exam' : 'Assignment'),
+                  PlannerChoice(
+                    label: e ? 'Exam' : 'Assignment',
                     selected: exam == e,
-                    showCheckmark: false,
                     onSelected: (_) => change(() => exam = e),
                   ),
               ],

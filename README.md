@@ -1,13 +1,39 @@
+<p align="center">
+  <img src="web/icons/Icon-192.png" width="68" alt="UniSync app icon">
+</p>
+
 # UniSync
 
-Choose your FAST Islamabad section and a classmate’s section. See the rooms, class times and breaks in each timetable, then find a time you both have free. UniSync is an independent Flutter project. You can compare sections on one device without an account, invitations or chat.
+**Find a break between classes at FAST Islamabad.** Pick your section and a classmate’s section to see both weekly schedules, compare free time, and plan a study session. Everything in the local planner works without an account. Adding a classmate creates a timetable on your device and sends no invitation.
+
+<!-- begin build -->
+
+**App version** `0.1.0+1` · **Dart SDK** `>=3.13.0 <4.0.0`
+
+<!-- end build -->
+
+[Quick start](#run-locally) · [Personal timetables](#adjust-a-personal-schedule) · [Connected web app](#run-the-connected-pilot) · [API](#api-reference) · [Tests](#check-the-build) · [Maintaining this README](#keeping-the-documentation-current)
 
 <p align="center">
-  <img width="24%" src="docs/screens/sections.png" alt="Choosing batch, programme and section">
-  <img width="24%" src="docs/screens/timetable.png" alt="A classmate’s schedule with free times and rooms">
-  <img width="24%" src="docs/screens/finder.png" alt="Comparing two sections to find a shared break">
-  <img width="24%" src="docs/screens/study.png" alt="Example assignments, exams and study slots">
+  <img width="24%" src="docs/screens/start.png" alt="Starting a week from the university sheet">
+  <img width="24%" src="docs/screens/sections.png" alt="Choosing 2025 Software Engineering section A">
+  <img width="24%" src="docs/screens/timetable.png" alt="2025 SE-B timetable showing free periods, times and rooms">
+  <img width="24%" src="docs/screens/finder.png" alt="Two schedules with a common afternoon break">
 </p>
+
+These are captures of the connected Flutter build. The example uses the Fall 2026 Computing sheet. UniSync is an independent student project.
+
+## Choose a build
+
+| Capability | Standalone web | Native Flutter | Connected web |
+| --- | --- | --- | --- |
+| Section lookup | Embedded snapshot | Direct sheet refresh and cache | Same-origin sheet relay and cache |
+| Local changes, study tools and sessions | Yes | Yes | Yes |
+| Text import | Yes | Yes | Yes |
+| Screenshot recognition, friends and Campus | Unavailable | With an API address | With the Python server |
+| Network required | Only to prepare the snapshot | For live updates and server actions | For loading the site and server actions |
+
+Use **My week → Load sample week** for fictional classes, deadlines and GPA data. Loading a sample or choosing **Start fresh** replaces the current local planner after confirmation. Use a separate browser profile if you already have a timetable you want to keep.
 
 ## Compare two timetables
 
@@ -16,7 +42,9 @@ Choose your FAST Islamabad section and a classmate’s section. See the rooms, c
 3. Tap a weekday to see classes, rooms and gaps from 8 AM to 6 PM in Pakistan time. Choose **Compare with me** for the times you both have free. **Find time** lets you select more classmates or change the minimum break.
 4. Choose **Plan session** to reserve a weekly slot on this device. **Sessions → Copy invite** copies its details if you want to share them.
 
-For example, the Fall 2026 sheet gives **2025 SE-A** a Monday Data St class in **C-603** from **8:30 to 9:50 AM**. Comparing SE-A with SE-B gives a shared break from **3:50 to 6 PM**. The first three screenshots use this timetable. Study data is fictional.
+For example, the Fall 2026 sheet gives **2025 SE-A** a Monday Data St class in **C-603** from **8:30 to 9:50 AM**. Comparing SE-A with SE-B gives a shared break from **3:50 to 6 PM**. In the chart, dark brown blocks are busy periods and light brown blocks show shared breaks. The dots under each day indicate up to three matching breaks.
+
+![Desktop comparison for two sections](docs/screens/wide.png)
 
 ### Adjust a personal schedule
 
@@ -28,7 +56,13 @@ Availability is an estimate based on classes and saved sessions. Confirm plans w
 
 ## Timetable source and refresh
 
-UniSync reads the [FAST Islamabad Computing timetable](https://docs.google.com/spreadsheets/d/1vlTuotLw34fedME3gNQj09cZw-todVomxAiu5P1wZ6Q/edit) in read-only mode. This link identifies the Fall 2026 sheet. The importer uses the BS programme and batch colour legend, weekday grids, merged slots and room notes. Verify electives, unusual entries and date-specific changes with the university. Repeat, tutorial and rescheduled listings are opt-in. Every saved meeting recurs weekly.
+<!-- begin sheet -->
+
+[Open the configured Computing timetable](https://docs.google.com/spreadsheets/d/1vlTuotLw34fedME3gNQj09cZw-todVomxAiu5P1wZ6Q/edit)
+
+<!-- end sheet -->
+
+UniSync reads the public Google Sheet without changing it. The importer uses the BS programme and batch colour legend, weekday grids, merged slots and room notes. Verify electives, unusual entries and date-specific changes with the university. Repeat, tutorial and rescheduled listings are opt-in. Every saved meeting recurs weekly.
 
 Native Flutter builds read the public sheet directly. Connected web builds read it through a same-origin relay that caches the index and day tabs for up to 15 minutes. Both refresh at launch, every 30 minutes while open and on resume if at least 15 minutes have passed. Use the refresh icon in **Timetable** to check sooner. Failed downloads keep the previous timetable. Check the displayed term and review any missing section or course before relying on the schedule.
 
@@ -98,18 +132,112 @@ Open [the local pilot](http://127.0.0.1:8000). The web client and server share o
 - Campus sign-in is for a private pilot. Use fictional test accounts and unique test passwords. Login tokens are kept in memory and expire after 12 hours. The default database is `campus.sqlite3`. Set `UNISYNC_DATABASE` to change its path. Keep it outside the web directory.
 - Keep the server private. Public rollout still needs verified membership, account recovery and deletion, moderation, operational limits and backups. The board is for notices and replies. There are no payments or push notifications.
 
+## Design
+
+<!-- begin palette -->
+
+| Colour | Hex | Use |
+| --- | --- | --- |
+| Beige | `#F5EBDB` | Page backgrounds and light paper surfaces |
+| Brown | `#4B2E21` | Headings, selections, primary buttons and busy periods |
+| Light brown | `#D3A576` | Free periods, time dividers and accents |
+
+<!-- end palette -->
+
+The interface uses lighter and darker tones of the same three colours. Selected controls use light text on a brown background. The timetable puts start and end times in a separate column and displays each free interval as a single item. Desktop layouts place the controls and the day’s schedule side by side.
+
+Fraunces is used for headings and Manrope for body text. Both fonts and the two decorative WebP images ship with the app. The study desk and campus scenes are generated illustrations in a photographic style. The campus scene does not depict a verified location.
+
+[Fraunces licence](assets/Fraunces-OFL.txt) · [Manrope licence](assets/OFL.txt) · [Icon source](assets/mark.svg)
+
+<details>
+<summary>More screens from the running app</summary>
+
+<p align="center">
+  <img width="24%" src="docs/screens/options.png" alt="Adjusting courses in an imported timetable">
+  <img width="24%" src="docs/screens/review.png" alt="Reviewing two scanned classes before import">
+  <img width="24%" src="docs/screens/sessions.png" alt="A recurring study session with a copyable invite">
+  <img width="24%" src="docs/screens/campus.png" alt="Optional Campus account sign-in">
+</p>
+
+<p align="center">
+  <img width="38%" src="docs/screens/study.png" alt="Deadlines with suggested study windows">
+  <img width="38%" src="docs/screens/courses.png" alt="GPA, attendance and course targets">
+</p>
+
+![Side-by-side desktop timetable](docs/screens/wideTime.png)
+
+</details>
+
+## Configuration
+
+| Setting | Where to set it | Purpose |
+| --- | --- | --- |
+| `UNISYNC_API` | Flutter build flag | Use `/api` for same-origin web hosting or a full HTTPS URL ending in `/api` for native builds. Leave unset for the local planner. |
+| `UNISYNC_SHEET_ID` | Flutter build flag, Dart snapshot command and server environment | Use the same public sheet ID everywhere when the university moves to a new file. |
+| `UNISYNC_DATABASE` | Server environment | Path to the SQLite database. Defaults to `campus.sqlite3` in the working directory. |
+| `UNISYNC_TUTOR_MODEL` | Server environment | Optional installed Ollama model. Leave unset to hide the tutor. |
+
+## API reference
+
+Run the connected pilot, then open [the interactive API docs](http://127.0.0.1:8000/docs) for request schemas. Authenticated requests use the `Authorization` header with `Bearer <token>`. The API uses JSON except for raw screenshot uploads and plain-text timetable responses.
+
+<!-- begin routes -->
+
+| Request | Sign-in required | Purpose |
+| --- | --- | --- |
+| `POST /api/accept` | Yes | Redeem a friend code. |
+| `POST /api/availability` | Yes | Replace the shared busy intervals or stop sharing with `null`. |
+| `GET /api/friends` | Yes | List friends, shared schedules, share times and tutor availability. |
+| `POST /api/invite` | Yes | Generate a single-use friend code valid for 15 minutes. |
+| `POST /api/login` | No | Sign in with a handle and password. |
+| `POST /api/logout` | Yes | Revoke the current session. |
+| `GET /api/posts` | Yes | Read up to 100 posts and 50 replies per post. |
+| `POST /api/posts` | Yes | Publish a campus notice. |
+| `POST /api/posts/{post_id}/reply` | Yes | Reply to an existing notice. |
+| `POST /api/register` | No | Create a pilot account and issue a session. |
+| `POST /api/remove` | Yes | Remove a friend by handle. |
+| `POST /api/scan` | No | Send the raw bytes of one PNG or JPEG and receive recognized text. |
+| `GET /api/timetable/{tab}` | No | Read the index or a permitted daily tab from the configured sheet. |
+| `POST /api/tutor` | Yes | Ask the configured study model a question. |
+| `POST /api/{kind}/{item_id}/delete` | Yes | Delete your own post or reply. Use `posts` or `replies` as the kind. |
+
+<!-- end routes -->
+
+Busy intervals use Monday as day 0 and Sunday as day 6. Times are minutes after midnight in Pakistan time. For example, a Monday class from 8:30 to 9:50 AM is represented by the following snapshot.
+
+```json
+{"intervals": [{"day": 0, "start": 510, "end": 590}]}
+```
+
+Sending `{"intervals": null}` stops sharing. Updates replace the entire snapshot. To check the timetable connection, use `GET /api/timetable/index`. Only daily tab IDs discovered in that index are accepted.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| No sections in a standalone build | Run `dart run tool/refresh_sheet.dart` before rebuilding. Confirm the generated file exists under `assets/schedules/`. |
+| The saved timetable is still visible after a network error | Check the source and term, then retry with the refresh icon. A failed or incomplete refresh keeps the previous copy. |
+| A course stopped updating | Check for an edited course in **Timetable → Courses**. Restore it from the sheet to discard that course’s personal changes. |
+| A shared gap looks wrong | Check the day, selected classmates, minimum length, repeat courses, saved sessions and any overlapping entries. |
+| Campus is missing | Build with `UNISYNC_API` and serve the connected app through FastAPI. Restart the app after changing build flags. |
+| The scanner cannot read a timetable | Run `tesseract --list-langs` on the server and check for `eng`. Crop to a few text rows or use manual import. |
+
 ## Check the build
 
 ```sh
-dart format --output=none --set-exit-if-changed lib test
+dart format --output=none --set-exit-if-changed lib test tool/refresh_sheet.dart
 flutter analyze
 flutter test --dart-define=UNISYNC_API=http://localhost:8000/api
 python -m unittest discover -s server -v
+python -m tool.update_readme --check
 ```
 
-The Flutter tests use a mock transport for the connected screen. Server tests use temporary databases, real OCR and a simulated study model.
+Use the server environment above for Python checks. The Flutter tests cover the sheet parser, personal edits, comparison, study planning, contrast, responsive layouts and a mock Campus connection. Server tests use temporary databases, real OCR and a simulated study model. Browser testing covers connected and offline builds. Native release testing on Android and iOS remains open.
 
-For a single-file offline demo, build **without** the server flag and run the packaging script. Open the resulting file in recent Chrome or Edge.
+### Package an offline copy
+
+Build without the server flag and run the packaging script. Open the resulting `UniSync.html` in recent Chrome or Edge. It contains the snapshot available when you built it. Rebuild to distribute a newer timetable.
 
 ```sh
 dart run tool/refresh_sheet.dart
@@ -129,8 +257,17 @@ python3 tool/pack_preview.py
 | [lib/study.dart](lib/study.dart) and [lib/academics.dart](lib/academics.dart) | Assignments, exams, GPA and attendance |
 | [lib/campus_page.dart](lib/campus_page.dart) and [lib/api.dart](lib/api.dart) | Account, friends, board and tutor screens |
 | [lib/main.dart](lib/main.dart) and [lib/widgets.dart](lib/widgets.dart) | Navigation, forms, schedule charts and styling |
-| [lib/campus.dart](lib/campus.dart) | Animated campus skyline |
+| [lib/palette.dart](lib/palette.dart) and [lib/campus.dart](lib/campus.dart) | Colour roles, surfaces and responsive cover imagery |
+| [lib/editors.dart](lib/editors.dart) and [lib/study_editors.dart](lib/study_editors.dart) | Class, session, deadline and grade forms |
+| [tool/refresh_sheet.dart](tool/refresh_sheet.dart) and [tool/pack_preview.py](tool/pack_preview.py) | Create the timetable snapshot and self-contained web file |
 | [server](server) | FastAPI, SQLite, Tesseract and optional local model integration |
 | [test](test) | Model and widget tests |
 
-See [the pilot plan](PRODUCT.md) and [Manrope’s font license](assets/OFL.txt).
+## Keeping the documentation current
+
+1. Document changes to user flows, settings, storage and limitations with the implementation. Keep the [pilot plan](PRODUCT.md) aligned with the current release.
+2. After a visual change, capture the affected screens from the running connected build and replace the corresponding files in [docs/screens](docs/screens). Use fictional student details. For the examples above, choose 2025 SE-A, add SE-B, then compare on Monday. Use the sample week for Study and Sessions.
+3. Run `python -m tool.update_readme` from the project root with the server dependencies installed. It refreshes the version, SDK constraint, source link, colour table and API routes. Describe new routes in [tool/update_readme.py](tool/update_readme.py).
+4. Run the checks above before committing. [Documentation tests](server/test_docs.py) catch stale generated sections and broken local links. Review the walkthroughs and screenshots manually.
+
+See the [repository instructions](AGENTS.md) for future updates.

@@ -106,10 +106,9 @@ class _PickSectionState extends State<PickSection> {
         runSpacing: 3,
         children: [
           for (final y in years)
-            ChoiceChip(
-              showCheckmark: false,
+            PlannerChoice(
               selected: year == y,
-              label: Text(y),
+              label: y,
               onSelected: (_) => setState(() {
                 year = y;
                 if (!programs.contains(program)) program = programs.first;
@@ -126,10 +125,9 @@ class _PickSectionState extends State<PickSection> {
         runSpacing: 3,
         children: [
           for (final v in programs)
-            ChoiceChip(
-              showCheckmark: false,
+            PlannerChoice(
               selected: program == v,
-              label: Text(v),
+              label: v,
               onSelected: (_) => setState(() {
                 program = v;
                 selected = null;
@@ -147,10 +145,9 @@ class _PickSectionState extends State<PickSection> {
           for (final v in sections.where(
             (s) => s.startsWith('$year $program-'),
           ))
-            ChoiceChip(
-              showCheckmark: false,
+            PlannerChoice(
               selected: v == selected,
-              label: Text(v.split(' ').last),
+              label: v.split(' ').last,
               onSelected: (_) => setState(() {
                 selected = v;
                 error = null;
@@ -162,7 +159,7 @@ class _PickSectionState extends State<PickSection> {
         gap(12),
         Text(
           '${rows.length} weekly classes · ${rows.map((r) => r.title).toSet().length} courses',
-          style: type(14, color: pine),
+          style: type(14, color: brown),
         ),
         gap(4),
         Text(
@@ -262,16 +259,14 @@ class _CoursePickerState extends State<CoursePicker> {
       Wrap(
         spacing: 8,
         children: [
-          ChoiceChip(
-            label: const Text('My list'),
+          PlannerChoice(
+            label: 'My list',
             selected: !searching,
-            showCheckmark: false,
             onSelected: (_) => setState(() => searching = false),
           ),
-          ChoiceChip(
-            label: const Text('Add courses'),
+          PlannerChoice(
+            label: 'Add courses',
             selected: searching,
-            showCheckmark: false,
             onSelected: (_) => setState(() => searching = true),
           ),
         ],
@@ -399,20 +394,24 @@ class ScheduleCard extends StatelessWidget {
         catalog!.sections.contains(link.section);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 13, 12, 12),
-      decoration: BoxDecoration(color: pine, borderRadius: curve(20)),
+      decoration: BoxDecoration(
+        gradient: coverGradient,
+        borderRadius: curve(22),
+        boxShadow: lift,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(Icons.calendar_month_outlined, size: 21, color: mint),
+              const Icon(Icons.calendar_month_outlined, size: 21, color: latte),
               space(8),
               Expanded(
                 child: Text(
                   link == null
                       ? 'FAST Islamabad'
                       : '${link.section}  ·  ${week.length} classes',
-                  style: type(16, weight: 800, color: white),
+                  style: heading(21, color: paper),
                 ),
               ),
               if (onRefresh != null)
@@ -421,7 +420,7 @@ class ScheduleCard extends StatelessWidget {
                   tooltip: 'Refresh sheet',
                   icon: const Icon(
                     Icons.refresh_rounded,
-                    color: mint,
+                    color: latte,
                     size: 21,
                   ),
                 ),
@@ -432,9 +431,9 @@ class ScheduleCard extends StatelessWidget {
             link == null
                 ? 'Choose a section to fill the week from the university sheet.'
                 : '${link.term}  ·  Checked ${dateLabel(date!)} at ${clock(minuteOfDay(date))} PKT',
-            style: type(13, color: white, weight: 500),
+            style: type(12, color: paper, weight: 600),
           ),
-          if (busy) ...[gap(8), const LinearProgressIndicator(color: mint)],
+          if (busy) ...[gap(8), const LinearProgressIndicator(color: latte)],
           if (report.isNotEmpty) ...[
             gap(5),
             Text(report, style: type(12, color: swatches[1])),
@@ -453,8 +452,8 @@ class ScheduleCard extends StatelessWidget {
             children: [
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: mint,
-                  foregroundColor: pine,
+                  backgroundColor: latte,
+                  foregroundColor: brown,
                   minimumSize: const Size(0, 40),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
@@ -463,7 +462,12 @@ class ScheduleCard extends StatelessWidget {
               ),
               if (canEdit)
                 TextButton(
-                  style: TextButton.styleFrom(foregroundColor: white),
+                  style: TextButton.styleFrom(
+                    foregroundColor: paper,
+                    side: const BorderSide(color: tan),
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                  ),
                   onPressed: onCourses,
                   child: const Text('Courses'),
                 ),
@@ -483,30 +487,56 @@ class FreeTimes extends StatelessWidget {
   Widget build(BuildContext context) {
     final available = p.available(person, p.day);
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
-        color: const Color(0xffdef4e9),
-        borderRadius: curve(16),
+        color: pressed,
+        borderRadius: curve(18),
+        border: Border.all(color: rule),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Free on ${weekdays[p.day]}',
-            style: type(15, color: pine, weight: 800),
+          Row(
+            children: [
+              const Icon(Icons.schedule_rounded, size: 17, color: accent),
+              space(7),
+              Expanded(
+                child: Text(
+                  'Free on ${weekdays[p.day]}',
+                  style: type(14, weight: 800),
+                ),
+              ),
+              Text(
+                '8 AM – 6 PM PKT',
+                style: type(11, weight: 600, color: secondary),
+              ),
+            ],
           ),
-          gap(6),
-          Text(
-            available.isEmpty
-                ? 'No gaps between 8 AM and 6 PM'
-                : available.map((b) => b.label).join('   ·   '),
-            style: type(14, color: pine),
-          ),
-          gap(5),
-          Text(
-            'Based on classes and saved sessions from 8 AM to 6 PM, Pakistan time.',
-            style: type(12, color: secondary, weight: 500),
-          ),
+          gap(10),
+          if (available.isEmpty)
+            Text('No gaps between 8 AM and 6 PM', style: type(13, color: brown))
+          else
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final b in available)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: paper,
+                      borderRadius: curve(9),
+                    ),
+                    child: Text(
+                      b.label,
+                      style: type(13, color: brown, weight: 700),
+                    ),
+                  ),
+              ],
+            ),
         ],
       ),
     );

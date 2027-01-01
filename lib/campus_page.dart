@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'academics.dart';
 import 'api.dart';
-import 'campus.dart';
 import 'editors.dart';
 import 'planner.dart';
 import 'widgets.dart';
@@ -110,23 +109,9 @@ class _CampusPageState extends State<CampusPage> {
   Widget account() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      ClipRRect(
-        borderRadius: curve(22),
-        child: Stack(
-          children: [
-            const Positioned.fill(child: Campus()),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 34, 16, 34),
-              child: FractionallySizedBox(
-                widthFactor: .58,
-                child: Text(
-                  'Meet your\ncampus',
-                  style: type(26, color: white, weight: 800, spacing: -.8),
-                ),
-              ),
-            ),
-          ],
-        ),
+      Cover(
+        padding: 28,
+        child: Text('Meet your\ncampus', style: heading(32, color: paper)),
       ),
       gap(15),
       Panel(
@@ -135,7 +120,7 @@ class _CampusPageState extends State<CampusPage> {
           children: [
             Text(
               registering ? 'Create an account' : 'Campus sign in',
-              style: type(20, weight: 800),
+              style: heading(23),
             ),
             gap(8),
             Text(
@@ -211,7 +196,7 @@ class _CampusPageState extends State<CampusPage> {
           style: type(14, weight: 500),
         ),
         gap(12),
-        SelectableText(code, style: type(16, color: pine)),
+        SelectableText(code, style: type(16, color: brown)),
         gap(12),
         FilledButton(
           onPressed: () async {
@@ -529,9 +514,8 @@ class _CampusPageState extends State<CampusPage> {
           runSpacing: 4,
           children: [
             for (final v in categories)
-              ChoiceChip(
-                showCheckmark: false,
-                label: Text(v),
+              PlannerChoice(
+                label: v,
                 selected: category == v,
                 onSelected: (_) => setState(() => category = v),
               ),
@@ -629,7 +613,7 @@ class _CampusPageState extends State<CampusPage> {
             Expanded(
               child: Text(
                 user == null ? 'Campus' : '@${user['handle']}',
-                style: type(user == null ? 30 : 20, weight: 800),
+                style: heading(user == null ? 36 : 25),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -670,9 +654,8 @@ class _CampusPageState extends State<CampusPage> {
                           'Board',
                           if (user['tutor'] == true) 'Tutor',
                         ].indexed)
-                          ChoiceChip(
-                            label: Text(label),
-                            showCheckmark: false,
+                          PlannerChoice(
+                            label: label,
                             selected: section == i,
                             onSelected: (_) {
                               setState(() {

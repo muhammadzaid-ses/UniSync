@@ -136,7 +136,7 @@ class _StudyPageState extends State<StudyPage> {
 
   Widget taskCard(Deadline d, DateTime now, DateTime? slot) {
     final late = !d.done && now.isAfter(d.due);
-    final color = late ? warning : (d.exam ? const Color(0xff635592) : accent);
+    final color = late ? warning : (d.exam ? brown : accent);
     return Panel(
       pad: 12,
       child: Column(
@@ -185,7 +185,7 @@ class _StudyPageState extends State<StudyPage> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xffecf7f1),
+                color: pressed,
                 borderRadius: curve(13),
               ),
               child: Row(
@@ -193,7 +193,7 @@ class _StudyPageState extends State<StudyPage> {
                   const Icon(
                     Icons.auto_awesome_outlined,
                     size: 18,
-                    color: pine,
+                    color: brown,
                   ),
                   space(10),
                   Expanded(
@@ -201,7 +201,7 @@ class _StudyPageState extends State<StudyPage> {
                       slot == null
                           ? 'No 45-minute break before this deadline in the next week.'
                           : 'Study ${weekdays[slot.weekday - 1].substring(0, 3)} ${slot.day} · ${Span(minuteOfDay(slot), minuteOfDay(slot) + 45).label}',
-                      style: type(13, color: pine),
+                      style: type(13, color: brown),
                     ),
                   ),
                 ],
@@ -228,9 +228,7 @@ class _StudyPageState extends State<StudyPage> {
       children: [
         Row(
           children: [
-            Expanded(
-              child: Text('Study', style: type(30, weight: 800, spacing: -1)),
-            ),
+            Expanded(child: Text('Study', style: heading(36))),
             FilledButton.icon(
               onPressed: () => showCourses ? course() : deadline(),
               icon: const Icon(Icons.add_rounded, size: 18),
@@ -242,9 +240,8 @@ class _StudyPageState extends State<StudyPage> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xff073f3d), Color(0xff106b5b)],
-            ),
+            gradient: coverGradient,
+            boxShadow: coverShadow,
             borderRadius: curve(24),
           ),
           child: Row(
@@ -253,12 +250,12 @@ class _StudyPageState extends State<StudyPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Semester GPA', style: type(13, color: mint)),
+                    Text('Semester GPA', style: type(13, color: latte)),
                     gap(4),
                     FittedBox(
                       child: Text(
                         '${a.gpa?.toStringAsFixed(2) ?? "—"} / ${a.scale}',
-                        style: type(26, color: white, weight: 800),
+                        style: heading(32, color: paper),
                       ),
                     ),
                     gap(4),
@@ -273,9 +270,9 @@ class _StudyPageState extends State<StudyPage> {
                         padding: const EdgeInsets.symmetric(vertical: 9),
                         child: Text(
                           'Edit scale',
-                          style: type(13, color: mint).copyWith(
+                          style: type(13, color: latte).copyWith(
                             decoration: TextDecoration.underline,
-                            decorationColor: mint,
+                            decorationColor: latte,
                           ),
                         ),
                       ),
@@ -293,13 +290,13 @@ class _StudyPageState extends State<StudyPage> {
                     Text(
                       '$count pending',
                       textAlign: TextAlign.right,
-                      style: type(14, color: white),
+                      style: type(14, color: paper),
                     ),
                     gap(4),
                     Text(
                       '$risk below target',
                       textAlign: TextAlign.right,
-                      style: type(13, color: risk == 0 ? mint : swatches[1]),
+                      style: type(13, color: risk == 0 ? latte : swatches[1]),
                     ),
                   ],
                 ),
@@ -317,8 +314,8 @@ class _StudyPageState extends State<StudyPage> {
                   child: TextButton(
                     onPressed: () => setState(() => showCourses = courses),
                     style: TextButton.styleFrom(
-                      backgroundColor: showCourses == courses ? mint : white,
-                      foregroundColor: pine,
+                      backgroundColor: showCourses == courses ? brown : paper,
+                      foregroundColor: showCourses == courses ? paper : brown,
                       minimumSize: const Size(0, 44),
                     ),
                     child: Text(courses ? 'Courses' : 'Deadlines'),

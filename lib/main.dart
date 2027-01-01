@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'campus_page.dart';
-import 'campus.dart';
 import 'catalog.dart';
 import 'section_widgets.dart';
 import 'sheet_service.dart';
@@ -273,10 +272,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   ];
   static const icons = [
     Icons.access_time_rounded,
-    Icons.calendar_view_week_outlined,
+    Icons.calendar_month_outlined,
     Icons.event_available_outlined,
     Icons.school_outlined,
-    if (CampusApi.enabled) Icons.hub_outlined,
+    if (CampusApi.enabled) Icons.apartment_rounded,
   ];
   @override
   void dispose() {
@@ -502,10 +501,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               icon: Icon(icons[i], size: 21),
               label: Text(pages[i]),
               style: TextButton.styleFrom(
-                foregroundColor: i == tab ? pine : secondary,
-                backgroundColor: i == tab
-                    ? const Color(0xffdef4e9)
-                    : Colors.transparent,
+                foregroundColor: i == tab ? paper : secondary,
+                backgroundColor: i == tab ? brown : Colors.transparent,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 15,
@@ -533,12 +530,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         ),
                         decoration: BoxDecoration(
                           borderRadius: curve(30),
-                          color: tab == i ? mint : Colors.transparent,
+                          color: tab == i ? brown : Colors.transparent,
                         ),
                         child: Icon(
                           icons[i],
-                          color: tab == i ? pine : secondary,
-                          size: 23,
+                          color: tab == i ? paper : secondary,
+                          size: 22,
                         ),
                       ),
                       gap(3),
@@ -548,7 +545,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           pages[i],
                           style: type(
                             12,
-                            color: tab == i ? pine : secondary,
+                            color: tab == i ? brown : secondary,
                             weight: tab == i ? 800 : 600,
                           ),
                         ),
@@ -573,7 +570,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       ),
       if (wide)
         Expanded(
-          flex: 6,
+          flex: 10,
           child: FittedBox(fit: BoxFit.scaleDown, child: navigation(true)),
         ),
       Expanded(
@@ -625,7 +622,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         child: FittedBox(
           alignment: Alignment.centerLeft,
           fit: BoxFit.scaleDown,
-          child: Text(text, style: type(30, weight: 800, spacing: -1.1)),
+          child: Text(text, style: heading(36)),
         ),
       ),
       if (trailing != null) ...[space(8), trailing],
@@ -645,17 +642,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: white,
+        color: paper,
         borderRadius: curve(22),
         border: Border.all(color: rule),
       ),
       child: Row(
         children: [
-          const Icon(Icons.schedule_rounded, size: 17, color: pine),
+          const Icon(Icons.schedule_rounded, size: 17, color: brown),
           space(6),
-          Text('${p.minimum} min', style: type(13, color: pine, weight: 800)),
+          Text('${p.minimum} min', style: type(13, color: brown, weight: 800)),
           space(4),
-          const Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: pine),
+          const Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: brown),
         ],
       ),
     ),
@@ -695,7 +692,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       children: [
         if (others.isNotEmpty) ...[
           gap(21),
-          Text('Other free times', style: type(18, weight: 800, spacing: -.5)),
+          Text('Other free times', style: heading(23)),
           gap(11),
           for (final span in others)
             Padding(
@@ -711,7 +708,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   leading: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xffe7f6ee),
+                      color: pressed,
                       borderRadius: curve(12),
                     ),
                     child: const Icon(
@@ -741,97 +738,96 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         ),
       ],
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        title('Find time', lengthPicker()),
-        gap(16),
-        days(),
-        gap(wide ? 22 : 16),
-        if (missing.isNotEmpty) ...[
-          ClipRRect(
-            borderRadius: curve(22),
-            child: Stack(
+    final fresh = missing.isNotEmpty;
+    final start = fresh
+        ? Cover(
+            desk: true,
+            padding: wide ? 27 : 21,
+            fraction: wide ? .61 : .67,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Positioned.fill(child: Campus()),
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: FractionallySizedBox(
-                    widthFactor: .73,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'FAST ISLAMABAD',
-                          style: type(
-                            11,
-                            color: mint,
-                            weight: 800,
-                            spacing: 1.2,
-                          ),
-                        ),
-                        gap(10),
-                        Text(
-                          missing.first == 0
-                              ? 'Build your week'
-                              : 'Add ${p.names[missing.first]}’s week',
-                          style: type(23, color: white, weight: 800),
-                        ),
-                        gap(6),
-                        Text(
-                          'Choose a section to load classes, rooms and free time.',
-                          style: type(13, color: white, weight: 500),
-                        ),
-                        gap(14),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: mint,
-                            foregroundColor: pine,
-                          ),
-                          onPressed: () {
-                            member = missing.first;
-                            if (catalog != null) {
-                              chooseSection(member);
-                            } else {
-                              showTab(1);
-                            }
-                          },
-                          child: Text(
-                            waitingForSheet
-                                ? 'Loading classes…'
-                                : catalog == null
-                                ? 'Open timetable'
-                                : 'Choose section',
-                          ),
-                        ),
-                      ],
-                    ),
+                const Kicker('FAST ISLAMABAD', Icons.account_balance_outlined),
+                gap(wide ? 22 : 16),
+                Text(
+                  missing.first == 0
+                      ? 'Build your week'
+                      : 'Add ${p.names[missing.first]}’s week',
+                  style: heading(wide ? 37 : 30, color: paper),
+                ),
+                gap(9),
+                Text(
+                  'Choose a section to load classes, rooms and free time.',
+                  style: type(14, color: paper, weight: 500),
+                ),
+                gap(22),
+                CoverButton(
+                  waitingForSheet
+                      ? 'Loading classes…'
+                      : catalog == null
+                      ? 'Open timetable'
+                      : 'Choose section',
+                  () {
+                    member = missing.first;
+                    if (catalog != null) {
+                      chooseSection(member);
+                    } else {
+                      showTab(1);
+                    }
+                  },
+                ),
+              ],
+            ),
+          )
+        : hero;
+    final intro = fresh && catalog != null
+        ? Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.calendar_month_outlined,
+                  size: 16,
+                  color: secondary,
+                ),
+                space(6),
+                Flexible(
+                  child: Text(
+                    '${catalog!.term}  ·  ${catalog!.sections.length} sections available',
+                    style: type(13, color: secondary, weight: 600),
                   ),
                 ),
               ],
             ),
-          ),
-          gap(14),
-          availability,
-        ] else if (wide)
+          )
+        : const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        title('Find time', lengthPicker()),
+        gap(wide ? 22 : 16),
+        if (!fresh) ...[days(), gap(wide ? 22 : 17)],
+        if (wide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [hero, more],
+                  children: [start, if (!fresh) more, intro],
                 ),
               ),
-              space(22),
+              space(24),
               Expanded(child: availability),
             ],
           )
         else ...[
-          hero,
-          gap(16),
+          start,
+          gap(18),
           availability,
-          more,
+          if (!fresh) more,
+          intro,
         ],
       ],
     );
@@ -858,22 +854,39 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Widget bookingRow(Booking b) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: Panel(
-      pad: 16,
+      pad: 14,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 79,
+                padding: const EdgeInsets.only(right: 10, top: 4, bottom: 4),
                 decoration: BoxDecoration(
-                  color: b.session ? mint : swatches[member % swatches.length],
-                  borderRadius: curve(14),
+                  border: Border(
+                    right: BorderSide(
+                      color: b.session ? busyFill : tan,
+                      width: 2.5,
+                    ),
+                  ),
                 ),
-                child: Icon(
-                  b.session ? Icons.groups_outlined : Icons.menu_book_rounded,
-                  color: ink,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(clock(b.start), style: type(14, weight: 800)),
+                    ),
+                    gap(7),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        clock(b.end),
+                        style: type(13, color: secondary, weight: 600),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               space(13),
@@ -883,10 +896,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   children: [
                     Text(b.title, style: type(17, weight: 800)),
                     gap(3),
-                    Text(
-                      b.label,
-                      style: type(14, color: secondary, weight: 600),
-                    ),
                     if (b.room.isNotEmpty)
                       Row(
                         children: [
@@ -904,6 +913,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           ),
                         ],
                       ),
+                    if (b.course != null) gap(3),
                     if (b.course != null)
                       Text(
                         p.links[member]?.customized.contains(b.course) == true
@@ -924,9 +934,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ),
               ),
               IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minHeight: 44, minWidth: 36),
                 tooltip: 'Edit ${b.title}',
                 onPressed: () => edit(old: b),
-                icon: const Icon(Icons.edit_outlined, color: pine, size: 20),
+                icon: const Icon(Icons.edit_outlined, color: brown, size: 20),
               ),
             ],
           ),
@@ -976,7 +988,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Widget timetable() {
     final entries = p.forMember(member, p.day);
-    return Column(
+    final wide = MediaQuery.sizeOf(context).width >= 860;
+    final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         title(
@@ -1003,12 +1016,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   style: type(
                     13,
                     weight: 800,
-                    color: member == id ? white : ink,
+                    color: member == id ? paper : ink,
                   ),
                 ),
-                backgroundColor: white,
-                selectedColor: pine,
-                side: BorderSide(color: member == id ? pine : rule),
+                backgroundColor: paper,
+                selectedColor: brown,
+                side: BorderSide(color: member == id ? brown : rule),
                 onSelected: (_) => setState(() => member = id),
               ),
           ],
@@ -1041,14 +1054,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             ),
           ],
         ),
-        gap(6),
+      ],
+    );
+    final schedule = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        gap(wide ? 0 : 6),
         days(dots: false),
-        gap(22),
+        gap(16),
         Row(
           children: [
-            Expanded(
-              child: Text(weekdays[p.day], style: type(20, weight: 800)),
-            ),
+            Expanded(child: Text(weekdays[p.day], style: heading(25))),
             FilledButton.icon(
               onPressed: () => edit(),
               icon: const Icon(Icons.add_rounded, size: 18),
@@ -1086,6 +1102,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         ),
       ],
     );
+    if (wide) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 9, child: controls),
+          space(30),
+          Expanded(flex: 12, child: schedule),
+        ],
+      );
+    }
+    return Column(children: [controls, schedule]);
   }
 
   Widget sessions() {
@@ -1132,14 +1159,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         : MediaQuery.sizeOf(context).width < 360
         ? 13.0
         : 20.0;
-    final width = wide ? 1070.0 : 610.0;
+    final width = wide ? 1160.0 : 610.0;
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
             Container(
               decoration: const BoxDecoration(
-                color: white,
+                color: beige,
                 border: Border(bottom: BorderSide(color: rule)),
               ),
               alignment: Alignment.center,
@@ -1148,7 +1175,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 child: Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: inset,
-                    vertical: wide ? 14 : 8,
+                    vertical: wide ? 15 : 9,
                   ),
                   child: header(wide),
                 ),
@@ -1168,7 +1195,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 child: Center(
                   child: Container(
                     constraints: BoxConstraints(
-                      maxWidth: wide && tab != 0 ? 720 : width,
+                      maxWidth: wide && tab > 1 ? 720 : width,
                     ),
                     padding: EdgeInsets.fromLTRB(
                       inset,
@@ -1204,7 +1231,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           ? null
           : DecoratedBox(
               decoration: const BoxDecoration(
-                color: white,
+                color: paper,
+                boxShadow: [navigationShadow],
                 border: Border(top: BorderSide(color: rule)),
               ),
               child: SafeArea(top: false, child: navigation(false)),
