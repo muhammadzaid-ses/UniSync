@@ -1,5 +1,8 @@
 import io
 import unittest
+import tempfile
+from unittest.mock import patch
+from server import campus
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -9,6 +12,10 @@ from server.app import app
 
 
 class ScanTest(unittest.TestCase):
+    def setUp(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(campus, "DATABASE", Path(tmp) / "test.sqlite"))
+
     def test_invalid_images(self):
         with TestClient(app) as client:
             self.assertEqual(client.post("/api/scan", content=b"invalid").status_code, 422)

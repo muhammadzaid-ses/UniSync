@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'campus_page.dart';
 import 'editors.dart';
 import 'import_dialog.dart';
 import 'planner.dart';
@@ -63,12 +64,19 @@ class _WorkspaceState extends State<Workspace> {
   Future<void> written = Future.value();
   final api = CampusApi();
   final scroll = ScrollController();
-  static const pages = ['Find time', 'Timetable', 'Sessions', 'Study'];
+  static const pages = [
+    'Find time',
+    'Timetable',
+    'Sessions',
+    'Study',
+    if (CampusApi.enabled) 'Campus',
+  ];
   static const icons = [
     Icons.groups_2_outlined,
     Icons.calendar_view_week_outlined,
     Icons.event_available_outlined,
     Icons.school_outlined,
+    if (CampusApi.enabled) Icons.hub_outlined,
   ];
   @override
   void dispose() {
@@ -241,7 +249,7 @@ class _WorkspaceState extends State<Workspace> {
           ),
           gap(14),
           Text(
-            'Schedules are stored on this device. There are no live accounts or automatic notifications. Only the session details go into a copied invite.',
+            'Your planner stays on this device. Copied invites include only session details. In connected builds, Campus lets you share busy hours separately.',
             style: type(14, weight: 500),
           ),
           gap(14),
@@ -307,7 +315,7 @@ class _WorkspaceState extends State<Workspace> {
                         duration: motion(context, 190),
                         padding: const EdgeInsets.symmetric(
                           vertical: 4,
-                          horizontal: 18,
+                          horizontal: 14,
                         ),
                         decoration: BoxDecoration(
                           borderRadius: curve(30),
@@ -320,12 +328,15 @@ class _WorkspaceState extends State<Workspace> {
                         ),
                       ),
                       gap(3),
-                      Text(
-                        pages[i],
-                        style: type(
-                          12,
-                          color: tab == i ? pine : secondary,
-                          weight: tab == i ? 800 : 600,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          pages[i],
+                          style: type(
+                            12,
+                            color: tab == i ? pine : secondary,
+                            weight: tab == i ? 800 : 600,
+                          ),
                         ),
                       ),
                     ],
@@ -857,7 +868,8 @@ class _WorkspaceState extends State<Workspace> {
                         0 => finder(wide),
                         1 => timetable(),
                         2 => sessions(),
-                        _ => StudyPage(p, update),
+                        3 => StudyPage(p, update),
+                        _ => CampusPage(api, p),
                       },
                     ),
                   ),

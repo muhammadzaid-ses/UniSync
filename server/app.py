@@ -1,14 +1,44 @@
 """Single-campus pilot. Serve the Flutter build and the optional API together."""
+from contextlib import asynccontextmanager
 import io
 import subprocess
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 from starlette.concurrency import run_in_threadpool
 
-app = FastAPI(title="UniSync")
+from .campus import init_db, limit, router
+
+
+@asynccontextmanager
+async def lifespan(app):
+    init_db()
+    yield
+
+
+app = FastAPI(title="UniSync", lifespan=lifespan)
+app.include_router(router)
+
+
+@app.middleware("http")
+async def privacy(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request, error):
+    # Validation errors must not echo passwords or submitted messages.
+    return JSONResponse(status_code=422, content={"detail": "Check the submitted fields."})
+
+
+
 MAX_BYTES = 5 * 1024 * 1024
 
 
@@ -39,6 +69,7 @@ def read_image(raw: bytes) -> str:
 
 @app.post("/api/scan")
 async def scan(request: Request):
+    limit("scan", request.client.host, 10)
     raw = bytearray()
     async for part in request.stream():
         if len(raw) + len(part) > MAX_BYTES:

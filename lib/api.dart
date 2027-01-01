@@ -17,6 +17,7 @@ class CampusApi {
   static const enabled = root != '';
   final http.Client client;
   String? _session;
+  bool get signedIn => _session != null;
   CampusApi({http.Client? client}) : client = client ?? http.Client();
   void close() => client.close();
 
@@ -52,6 +53,7 @@ class CampusApi {
           .timeout(const Duration(seconds: 40));
       final result =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      if (response.statusCode == 401) _session = null;
       if (response.statusCode >= 300) {
         throw ApiError(
           result['detail'] is String
