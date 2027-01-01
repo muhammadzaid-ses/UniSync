@@ -47,10 +47,11 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-  testWidgets('new group, fresh start and empty day', (tester) async {
+  testWidgets('new classmate, fresh start and empty day', (tester) async {
     await tester.pumpWidget(UniSync(Planner.example()));
     await tester.pumpAndSettle();
     Future<void> hit(String label) async {
+      await tester.ensureVisible(find.text(label).first);
       await tester.tap(find.text(label).first);
       await tester.pumpAndSettle();
     }
@@ -58,10 +59,9 @@ void main() {
     await hit('Demo week');
     await hit('Start fresh');
     await hit('Start fresh');
-    await hit('Manage');
     await hit('Add classmate');
     await tester.enterText(find.byType(TextFormField), 'Sana');
-    await hit('Add to group');
+    await hit('Save classmate');
     expect(find.text('Sana'), findsOneWidget);
     await hit('Add class');
     await tester.enterText(find.byType(TextFormField).first, 'Lab');

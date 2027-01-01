@@ -156,7 +156,8 @@ class Face extends StatelessWidget {
     radius: size / 2,
     backgroundColor: swatches[id % swatches.length],
     child: Text(
-      name.characters.first.toUpperCase(),
+      RegExp(r'^20\d\d [A-Z]+-([A-Z][12]?)$').firstMatch(name)?[1] ??
+          name.characters.first.toUpperCase(),
       style: type(size * .46, weight: 800),
     ),
   );
@@ -170,7 +171,7 @@ class Days extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final counts = [
-      if (showMatches)
+      if (showMatches && plan.selected.every(plan.hasWeek))
         for (int i = 0; i < 7; i++) plan.free(i).length,
     ];
     return Container(
@@ -213,7 +214,7 @@ class Days extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (showMatches) ...[
+                        if (counts.isNotEmpty) ...[
                           gap(6),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -368,7 +369,17 @@ class Availability extends StatelessWidget {
   final List<Span> free;
   final ValueChanged<int> toggle;
   final VoidCallback manage;
-  const Availability(this.p, this.free, this.toggle, this.manage, {super.key});
+  final VoidCallback add;
+  final ValueChanged<int> view;
+  const Availability(
+    this.p,
+    this.free,
+    this.toggle,
+    this.manage, {
+    super.key,
+    required this.add,
+    required this.view,
+  });
   @override
   Widget build(BuildContext context) {
     final small = MediaQuery.sizeOf(context).width < 360;
@@ -382,13 +393,13 @@ class Availability extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Your group',
+                  'Compare schedules',
                   style: type(18, weight: 800, spacing: -.5),
                 ),
               ),
               TextButton.icon(
                 onPressed: manage,
-                icon: const Icon(Icons.group_add_outlined, size: 18),
+                icon: const Icon(Icons.manage_accounts_outlined, size: 18),
                 label: const Text('Manage'),
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -397,12 +408,12 @@ class Availability extends StatelessWidget {
             ],
           ),
           Text(
-            'Tap a name to include or exclude them.',
+            'Tap a name to compare. Open a timetable for rooms and individual breaks.',
             style: type(12, weight: 500, color: secondary),
           ),
           gap(17),
           Padding(
-            padding: EdgeInsets.only(left: left),
+            padding: EdgeInsets.only(left: left, right: 30),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -413,7 +424,21 @@ class Availability extends StatelessWidget {
           ),
           gap(5),
           for (final id in p.names.keys) _row(context, id, left),
-          gap(13),
+          Wrap(
+            spacing: 8,
+            children: [
+              TextButton.icon(
+                onPressed: add,
+                icon: const Icon(Icons.person_add_alt_outlined, size: 18),
+                label: const Text('Add classmate'),
+              ),
+              TextButton(
+                onPressed: () => view(0),
+                child: const Text('My timetable'),
+              ),
+            ],
+          ),
+          gap(6),
           const Divider(height: 1, color: rule),
           gap(14),
           Wrap(
@@ -455,7 +480,7 @@ class Availability extends StatelessWidget {
       label:
           '$name, busy ${blocks.isEmpty ? 'no entries' : blocks.map((b) => b.label).join(', ')}',
       child: InkWell(
-        onTap: id == 0 ? null : () => toggle(id),
+        onTap: id == 0 ? () => view(id) : () => toggle(id),
         borderRadius: curve(9),
         child: AnimatedOpacity(
           opacity: checked ? 1 : .40,
@@ -532,7 +557,7 @@ class Availability extends StatelessWidget {
                               width: 1,
                               child: const ColoredBox(color: Color(0xffedf1ef)),
                             ),
-                          if (checked)
+                          if (checked && p.selected.every(p.hasWeek))
                             for (final b in free)
                               Positioned(
                                 left: x(b.start),
@@ -572,6 +597,15 @@ class Availability extends StatelessWidget {
                       ),
                     );
                   },
+                ),
+              ),
+              SizedBox(
+                width: 30,
+                child: IconButton(
+                  tooltip: 'View $name',
+                  padding: EdgeInsets.zero,
+                  onPressed: () => view(id),
+                  icon: const Icon(Icons.chevron_right, size: 19, color: pine),
                 ),
               ),
             ],

@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#08574d",
     "theme_color": "#08574d",
-    "description": "A weekly class timetable and study group planner.",
+    "description": "A class timetable and shared availability planner for students.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

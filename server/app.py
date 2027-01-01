@@ -12,6 +12,7 @@ from PIL import Image, ImageOps
 from starlette.concurrency import run_in_threadpool
 
 from .campus import init_db, limit, router
+from .sheets import router as sheet_router
 
 
 @asynccontextmanager
@@ -22,6 +23,7 @@ async def lifespan(app):
 
 app = FastAPI(title="UniSync", lifespan=lifespan)
 app.include_router(router)
+app.include_router(sheet_router)
 
 
 @app.middleware("http")

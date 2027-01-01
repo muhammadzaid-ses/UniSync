@@ -2,22 +2,22 @@
 
 ## First pilot at FAST Islamabad
 
-Start with one project group whose members attend different sections. The goal is to agree on a repeatable meeting time between classes. A successful test ends when the whole group accepts a slot without having to send their full timetables to a chat.
+Two students from different sections should be able to find a shared break by picking their sections on one phone. They can do this privately, without creating accounts or exchanging full timetables. Each student can correct their copy for repeats and section changes.
 
 ### A practical first trial
 
-1. Ask three or four volunteers for the hours they want marked busy. Use nicknames and generic labels such as “Busy”.
-2. Enter those hours on one device. Compare the proposed slots against their calendars.
-3. Copy one invite and ask the group to confirm the time. Record how long setup took and how many messages were needed to agree.
-4. Meet again a week later. Check whether the group still uses the plan and whether any timetable changes produced a false match.
+1. Choose two volunteers from different sections. Pick their batches, programmes and sections, using nicknames if needed.
+2. Check the imported times and rooms against the university sheet. Include a split lab and a Friday class.
+3. Remove a course, add a repeat and edit a room for one person. Refresh and check the edits and the other timetable.
+4. Compare breaks with the students’ actual schedules. Ask whether they can meet in the suggested slot and record any missing constraints.
 
-Track setup time separately from time spent finding a slot. A fast search cannot compensate for a long setup process. If users routinely add classes incorrectly, improve entry before building more features.
+Track time to the first correct match and count how many classes needed manual changes.
 
 ## Pilot checks
 
 | Area | Available in the pilot | Open question |
 | --- | --- | --- |
-| Timetable setup | Bulk text entry and optional screenshot OCR with review | How often do students have to correct rows from real FAST timetables? |
+| Timetable setup | FAST section import, personal course adjustments, bulk text and optional screenshot OCR | How often do students have to correct rows from real FAST timetables? |
 | Friends | One-use invites, busy-time snapshots and revocation | Do students remember to refresh shared hours after sections change? |
 | Study | Exam and assignment deadlines, personal study windows, attendance and GPA | Would reminders help more than reserving one-off study blocks? |
 | Campus | Four discussion categories, replies and author deletion | Which categories need moderation or expiry first? |

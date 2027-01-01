@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'academics.dart';
+import 'catalog.dart';
 
 const weekdays = [
   'Monday',
@@ -40,6 +41,7 @@ class Booking extends Span {
   final int day;
   final List<int> members;
   final bool session;
+  final String? course;
   const Booking(
     this.title,
     this.room,
@@ -48,6 +50,7 @@ class Booking extends Span {
     int end,
     this.members, {
     this.session = false,
+    this.course,
   }) : super(start, end);
   Map<String, dynamic> toJson() => {
     'title': title,
@@ -57,6 +60,7 @@ class Booking extends Span {
     'end': end,
     'members': members,
     'session': session,
+    if (course != null) 'course': course,
   };
   factory Booking.fromJson(Map<String, dynamic> j) => Booking(
     j['title'],
@@ -66,6 +70,7 @@ class Booking extends Span {
     j['end'],
     List<int>.from(j['members']),
     session: j['session'],
+    course: j['course'],
   );
 }
 
@@ -100,6 +105,7 @@ class Planner {
   final Map<int, String> names;
   final List<Booking> entries;
   final Set<int> selected;
+  final links = <int, SectionLink>{};
   final bool demo;
   final Academics study;
   int day, minimum;
@@ -215,6 +221,89 @@ class Planner {
     return suggestions;
   }
 
+  /// Personal availability never includes another person's private entries.
+  List<Span> available(int id, int weekday) =>
+      openings(forMember(id, weekday), 1);
+  bool hasClasses(int id) =>
+      entries.any((b) => !b.session && b.members.contains(id));
+  bool hasWeek(int id) => links.containsKey(id) || hasClasses(id);
+
+  // Editing a course creates a local version. Only that course stops following
+  // the sheet. This avoids duplicate meetings when its day or room changes.
+  void revise(Booking old, Booking? replacement) {
+    if (!entries.remove(old)) return;
+    if (old.course != null) {
+      links[old.members.single]?.customized.add(old.course!);
+    }
+    if (replacement != null) {
+      entries.add(
+        Booking(
+          replacement.title,
+          replacement.room,
+          replacement.day,
+          replacement.start,
+          replacement.end,
+          replacement.members,
+          session: replacement.session,
+          course: old.course,
+        ),
+      );
+    }
+  }
+
+  /// Swap only this person's imported classes, retaining personal entries,
+  /// edited courses, and meetings with other people. Validate before writing.
+  bool applySection(int id, SectionLink link, Catalog catalog) {
+    if (!names.containsKey(id) ||
+        link.source != catalog.source ||
+        link.term != catalog.term ||
+        !catalog.sections.contains(link.section)) {
+      return false;
+    }
+    final keep = link.customized;
+    final incoming = [
+      for (final row in catalog.rows)
+        if (link.takes(row) && !keep.contains(row.course))
+          Booking(row.title, row.room, row.day, row.start, row.end, [
+            id,
+          ], course: row.course),
+    ];
+    entries.removeWhere(
+      (b) =>
+          b.course != null &&
+          b.members.contains(id) &&
+          !keep.contains(b.course),
+    );
+    entries.addAll(incoming);
+    link.checked = catalog.fetched;
+    links[id] = link;
+    return true;
+  }
+
+  List<int> syncCatalog(Catalog catalog) {
+    final stale = <int>[];
+    for (final id in links.keys.toList()) {
+      final link = links[id]!;
+      if (catalog.fetched.isBefore(link.checked)) continue;
+      if (link.added.any(
+            (key) =>
+                !catalog.courses.containsKey(key) &&
+                !link.customized.contains(key),
+          ) ||
+          !applySection(id, link, catalog)) {
+        stale.add(id);
+      }
+    }
+    return stale;
+  }
+
+  void compareWith(int id) {
+    selected
+      ..clear()
+      ..add(0)
+      ..add(id);
+  }
+
   int addPerson(String name) {
     final id = names.keys.reduce((a, b) => a > b ? a : b) + 1;
     names[id] = name;
@@ -225,6 +314,7 @@ class Planner {
   void removePerson(int id) {
     if (id == 0) return;
     names.remove(id);
+    links.remove(id);
     selected.remove(id);
     // Retain group sessions for the remaining participants.
     for (final b in List.of(entries)) {
@@ -262,6 +352,7 @@ class Planner {
     'minimum': minimum,
     'demo': demo,
     'study': study,
+    'links': links.map((k, v) => MapEntry(k.toString(), v)),
   });
   factory Planner.decode(String data) {
     final j = jsonDecode(data) as Map<String, dynamic>;
@@ -276,7 +367,11 @@ class Planner {
       demo: j['demo'],
       study: Academics.fromJson(j['study']),
     );
-    if (!names.containsKey(0) ||
+    for (final entry in (j['links'] as Map<String, dynamic>? ?? {}).entries) {
+      plan.links[int.parse(entry.key)] = SectionLink.fromJson(entry.value);
+    }
+    if (!names.keys.toSet().containsAll(plan.links.keys) ||
+        !names.containsKey(0) ||
         !plan.selected.contains(0) ||
         !names.keys.toSet().containsAll(plan.selected) ||
         plan.day < 0 ||
@@ -290,6 +385,10 @@ class Planner {
               b.start < 0 ||
               b.end > 1440 ||
               b.members.isEmpty ||
+              (b.course != null &&
+                  (b.session ||
+                      b.members.length != 1 ||
+                      !plan.links.containsKey(b.members.first))) ||
               !names.keys.toSet().containsAll(b.members),
         )) {
       throw const FormatException('Invalid planner data');

@@ -112,7 +112,7 @@ class _NameEditorState extends State<NameEditor> {
         gap(12),
         FilledButton(
           onPressed: submit,
-          child: Text(widget.id == null ? 'Add to group' : 'Save name'),
+          child: Text(widget.id == null ? 'Save classmate' : 'Save name'),
         ),
       ]);
 }
@@ -271,7 +271,9 @@ class _BookingEditorState extends State<BookingEditor> {
           )
         else
           Text(
-            'Find time checks availability from 8 AM to 6 PM.',
+            old?.course == null
+                ? 'Find time checks availability from 8 AM to 6 PM.'
+                : 'Editing this course keeps your version during refresh. Restore it under Courses.',
             style: type(13, weight: 500, color: secondary),
           ),
         gap(18),

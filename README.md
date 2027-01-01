@@ -1,40 +1,54 @@
 # UniSync
 
-Find a shared break between lectures, plan a study session and see what’s due next. UniSync is a Flutter planner for students in different class sections, built for a first pilot at FAST Islamabad.
+Choose your FAST Islamabad section and a classmate’s section. See the rooms, class times and breaks in each timetable, then find a time you both have free. UniSync is an independent Flutter project. You can compare sections on one device without an account, invitations or chat.
 
 <p align="center">
-  <img width="24%" src="docs/screens/finder.png" alt="Group availability and best common break">
-  <img width="24%" src="docs/screens/review.png" alt="Checking classes recognized in a screenshot">
-  <img width="24%" src="docs/screens/study.png" alt="Upcoming assignments, exams and study slots">
-  <img width="24%" src="docs/screens/courses.png" alt="Credit-weighted GPA and attendance targets">
+  <img width="24%" src="docs/screens/sections.png" alt="Choosing batch, programme and section">
+  <img width="24%" src="docs/screens/timetable.png" alt="A classmate’s schedule with free times and rooms">
+  <img width="24%" src="docs/screens/finder.png" alt="Comparing two sections to find a shared break">
+  <img width="24%" src="docs/screens/study.png" alt="Example assignments, exams and study slots">
 </p>
 
-These are screenshots of the connected web build using fictional course data. UniSync is an independent student project.
+## Compare two timetables
 
-## Run the offline planner
+1. Open **Find time → Choose section**. Pick your batch, programme and section. If your batch has split labs, pick your lab section. Its shared lectures are included.
+2. Tap **Add classmate** and select their section. A nickname is optional. This creates a local timetable. No invitation or notification is sent.
+3. Tap a weekday to see classes, rooms and gaps from 8 AM to 6 PM in Pakistan time. Choose **Compare with me** for the times you both have free. **Find time** lets you select more classmates or change the minimum break.
+4. Choose **Plan session** to reserve a weekly slot on this device. **Sessions → Copy invite** copies its details if you want to share them.
 
-The development environment uses Flutter 3.50.4 and Dart 3.14.4. From a terminal with Flutter installed, run the following.
+For example, the Fall 2026 sheet gives **2025 SE-A** a Monday Data St class in **C-603** from **8:30 to 9:50 AM**. Comparing SE-A with SE-B gives a shared break from **3:50 to 6 PM**. The first three screenshots use this timetable. Study data is fictional.
+
+### Adjust a personal schedule
+
+- In **Timetable**, select a person and open **Courses**. Clear the courses they aren't taking. **Add courses** starts with repeats. Turn off **Repeat courses only** to search another section or include a tutorial. Press **Save courses** and check for clashes.
+- Tap a class pencil to change a room, day, time or title, or remove a meeting. This keeps that person’s version of the entire course through refreshes. Choose **Courses → Restore from sheet** to resume automatic updates for that course. Personal entries and other people’s schedules remain separate.
+- **Change section** asks before replacing imported courses and their edits. Manually added entries and sessions stay. **Manage** renames or removes local classmates.
+
+Availability is an estimate based on classes and saved sessions. Confirm plans with the person. The app cannot see attendance, live location, grades or individual registration on the university system.
+
+## Timetable source and refresh
+
+UniSync reads the [FAST Islamabad Computing timetable](https://docs.google.com/spreadsheets/d/1vlTuotLw34fedME3gNQj09cZw-todVomxAiu5P1wZ6Q/edit) in read-only mode. This link identifies the Fall 2026 sheet. The importer uses the BS programme and batch colour legend, weekday grids, merged slots and room notes. Verify electives, unusual entries and date-specific changes with the university. Repeat, tutorial and rescheduled listings are opt-in. Every saved meeting recurs weekly.
+
+Native Flutter builds read the public sheet directly. Connected web builds read it through a same-origin relay that caches the index and day tabs for up to 15 minutes. Both refresh at launch, every 30 minutes while open and on resume if at least 15 minutes have passed. Use the refresh icon in **Timetable** to check sooner. Failed downloads keep the previous timetable. Check the displayed term and review any missing section or course before relying on the schedule.
+
+If the university publishes a new file in the same layout, pass its Google Sheets ID with `--dart-define=UNISYNC_SHEET_ID=...` to Flutter, set `UNISYNC_SHEET_ID` on the web server to the same value, and regenerate any offline copy with `dart run -DUNISYNC_SHEET_ID=... tool/refresh_sheet.dart`. Choose your section again to approve a change of source or term.
+
+## Run locally
+
+The development environment uses Flutter 3.50.4 and Dart 3.14.4.
 
 ```sh
 git clone https://github.com/muhammadzaid-ses/UniSync.git
 cd UniSync
 flutter pub get
+dart run tool/refresh_sheet.dart
 flutter run -d chrome
 ```
 
-For a connected Android phone or emulator, use the device ID from `flutter devices`. iOS development requires a Mac with Xcode and signing configured for your device.
+This creates an offline web build with a snapshot of the public sheet. Run the Dart command again before rebuilding to update it. The generated JSON stays outside Git. For live web refresh, follow **Run the connected pilot** below. For a phone or emulator, use the device ID from `flutter devices` instead of `chrome`. Native builds can also fetch on first launch without an embedded copy. iOS builds require a Mac with Xcode and signing configured for your device.
 
-### Try the example group
-
-1. Open **Find time** on Monday with the 60-minute filter. The group has two breaks, 11:30 AM to 1 PM and 3 to 4 PM.
-2. Tap Ali to leave him out. The first break now starts at 10:30 AM. Tap him again to include him.
-3. Select **Plan session**, enter a name and place, then save. This blocks the booked time for the participants.
-4. Choose **Sessions → Copy invite** to get text you can paste into a group chat. The app never sends it automatically.
-5. Open **Study** to check suggested study times. Under **Courses**, try marking a class present or absent.
-
-### Use your own timetable
-
-**Demo week → Start fresh** replaces all local classes, group members, sessions and academic records. Your display name stays. Choose **Manage** to rename yourself or add a classmate.
+### Enter classes manually
 
 In **Timetable**, select a person and choose **Add class** or **Import classes**. A job, commute or any recurring commitment can also count as a class. Paste one entry per line, including any section in the course name and an optional room after the vertical bar.
 
@@ -55,7 +69,7 @@ In **Study → Courses**, enter credit hours, grade points and attendance target
 
 ## Run the connected pilot
 
-The optional Python server adds the Campus tab and timetable screenshot recognition. Install Python 3.12 and Tesseract with English language data. From the project root, run these commands in a POSIX shell.
+The Python server provides live web timetable refresh, the Campus tab and optional screenshot recognition. Install Python 3.12 and Tesseract with English language data. From the project root, run these commands in a POSIX shell.
 
 ```sh
 python3 -m venv .venv
@@ -66,7 +80,7 @@ flutter build web --no-web-resources-cdn --dart-define=UNISYNC_API=/api
 python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
 ```
 
-Open [the local pilot](http://127.0.0.1:8000). The web client and server share one origin. For native clients, supply a full HTTPS address ending in `/api` through the same build flag. Without the flag, the app stays offline and hides the Campus and screenshot controls.
+Open [the local pilot](http://127.0.0.1:8000). The web client and server share one origin. For native clients, supply a full HTTPS address ending in `/api` through the same build flag. Without the flag, web builds use the embedded snapshot, native sheet refresh stays enabled, and Campus and screenshot controls stay hidden.
 
 | Feature | How to try it |
 | --- | --- |
@@ -78,7 +92,7 @@ Open [the local pilot](http://127.0.0.1:8000). The web client and server share o
 
 ### Privacy and limits
 
-- Local preferences contain the planner, deadlines, grades and manually entered group. They persist after campus sign-out. Anyone using the same browser profile or device may see them. Clearing storage can erase them. If storage is blocked, changes last only for that visit.
+- Local preferences contain the planner, deadlines, grades, local section choices and nicknames. They persist after campus sign-out. Anyone using the same browser profile or device may see them. Clearing storage can erase them. If storage is blocked, changes last only for that visit.
 - Shared snapshots include only weekday, start and end times for your own commitments. A friend may retain information they have already seen. Local resets and sign-out leave server data intact. Stop sharing before resetting a schedule.
 - Screenshot recognition sends the selected file to the configured server after confirmation. The server processes it in memory. Crop out names and IDs. Tesseract reads English rows, and the app requires review before saving.
 - Campus sign-in is for a private pilot. Use fictional test accounts and unique test passwords. Login tokens are kept in memory and expire after 12 hours. The default database is `campus.sqlite3`. Set `UNISYNC_DATABASE` to change its path. Keep it outside the web directory.
@@ -98,6 +112,7 @@ The Flutter tests use a mock transport for the connected screen. Server tests us
 For a single-file offline demo, build **without** the server flag and run the packaging script. Open the resulting file in recent Chrome or Edge.
 
 ```sh
+dart run tool/refresh_sheet.dart
 flutter build web --no-web-resources-cdn
 python3 tool/pack_preview.py
 ```
@@ -106,6 +121,9 @@ python3 tool/pack_preview.py
 
 | Path | Responsibility |
 | --- | --- |
+| [lib/fast_sheet.dart](lib/fast_sheet.dart) and [lib/catalog.dart](lib/catalog.dart) | FAST grid parsing, batch and section matching and course selection |
+| [lib/sheet_service.dart](lib/sheet_service.dart) and [server/sheets.py](server/sheets.py) | Sheet downloads, device cache and browser relay |
+| [lib/section_widgets.dart](lib/section_widgets.dart) | Section picker, course changes and free times |
 | [lib/planner.dart](lib/planner.dart) | Weekly intervals, personal study slots, conflict detection and persistence |
 | [lib/importer.dart](lib/importer.dart) | Parse and validate timetable rows |
 | [lib/study.dart](lib/study.dart) and [lib/academics.dart](lib/academics.dart) | Assignments, exams, GPA and attendance |

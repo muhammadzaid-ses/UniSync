@@ -6,6 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'campus_page.dart';
+import 'campus.dart';
+import 'catalog.dart';
+import 'section_widgets.dart';
+import 'sheet_service.dart';
 import 'editors.dart';
 import 'import_dialog.dart';
 import 'planner.dart';
@@ -17,7 +21,7 @@ const storeKey = 'pk.unisync.planner.v1';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = SharedPreferencesAsync();
-  var plan = Planner.example();
+  var plan = Planner.empty('Me');
   var temporary = false;
   try {
     final saved = await store.getString(storeKey);
@@ -28,6 +32,7 @@ Future<void> main() async {
   runApp(
     UniSync(
       plan,
+      service: SheetService(),
       save: temporary ? null : (data) => store.setString(storeKey, data),
       temporary: temporary,
     ),
@@ -38,13 +43,20 @@ class UniSync extends StatelessWidget {
   final Planner plan;
   final Future<void> Function(String data)? save;
   final bool temporary;
-  const UniSync(this.plan, {super.key, this.save, this.temporary = false});
+  final SheetService? service;
+  const UniSync(
+    this.plan, {
+    super.key,
+    this.save,
+    this.service,
+    this.temporary = false,
+  });
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'UniSync',
     theme: appTheme(),
-    home: Workspace(plan, save, temporary),
+    home: Workspace(plan, save, temporary, service),
   );
 }
 
@@ -52,12 +64,200 @@ class Workspace extends StatefulWidget {
   final Planner plan;
   final Future<void> Function(String data)? save;
   final bool temporary;
-  const Workspace(this.plan, this.save, this.temporary, {super.key});
+  final SheetService? service;
+  const Workspace(
+    this.plan,
+    this.save,
+    this.temporary,
+    this.service, {
+    super.key,
+  });
   @override
   State<Workspace> createState() => _WorkspaceState();
 }
 
-class _WorkspaceState extends State<Workspace> {
+class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
+  Catalog? catalog;
+  bool syncing = false;
+  String sheetStatus = '';
+  Set<int> stale = {};
+  Timer? refreshTimer;
+  DateTime? lastAttempt;
+  SheetService? get service => widget.service;
+  bool get online => service?.online ?? false;
+  bool get waitingForSheet =>
+      service != null && catalog == null && (syncing || sheetStatus.isEmpty);
+
+  @override
+  void initState() {
+    super.initState();
+    if (service != null) {
+      WidgetsBinding.instance.addObserver(this);
+      unawaited(loadSheet());
+      if (online) {
+        refreshTimer = Timer.periodic(
+          const Duration(minutes: 30),
+          (_) => refreshSheet(),
+        );
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        online &&
+        (lastAttempt == null ||
+            DateTime.now().difference(lastAttempt!) >=
+                const Duration(minutes: 15))) {
+      unawaited(refreshSheet());
+    }
+  }
+
+  Future<void> loadSheet() async {
+    final local = await service!.cached();
+    if (!mounted) return;
+    if (local != null && catalog == null) install(local);
+    if (online) {
+      await refreshSheet();
+    } else {
+      setState(
+        () => sheetStatus = local == null
+            ? 'Sheet unavailable. Enter classes manually.'
+            : 'Offline copy · refresh in the connected app',
+      );
+    }
+  }
+
+  void install(Catalog next) {
+    update(() {
+      catalog = next;
+      stale = p.syncCatalog(next).toSet();
+      sheetStatus = '';
+    });
+  }
+
+  Future<void> refreshSheet() async {
+    if (!online || syncing || !mounted) return;
+    lastAttempt = DateTime.now();
+    setState(() => syncing = true);
+    try {
+      final next = await service!.fetch();
+      if (!mounted) return;
+      if (next.sections.isEmpty) throw const FormatException('No sections');
+      // A missing daily tab or abrupt layout change must not erase classes.
+      final prior = catalog;
+      if (prior != null &&
+          prior.term == next.term &&
+          prior.source == next.source) {
+        final incoming = next.rows.map((r) => r.day).toSet();
+        if (!incoming.containsAll(prior.rows.map((r) => r.day).toSet())) {
+          throw const FormatException('Partial update');
+        }
+      }
+      install(next);
+      await service!.store(next);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => sheetStatus = catalog == null
+              ? 'Can’t reach FAST. Retry or enter classes manually.'
+              : 'Refresh failed · showing the saved timetable',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => syncing = false);
+    }
+  }
+
+  Future<void> chooseSection(int? id) async {
+    if (waitingForSheet) {
+      showTab(1);
+      tell('Loading the university timetable…');
+      return;
+    }
+    final data = catalog;
+    if (data == null) {
+      if (id == null) {
+        final name = await showDialog<String>(
+          context: context,
+          builder: (_) => NameEditor(p, null),
+        );
+        if (!mounted || name == null) return;
+        update(() {
+          member = p.addPerson(name);
+          p.compareWith(member);
+        });
+        showTab(1);
+        tell('Add classes for $name');
+      } else {
+        if (online) {
+          await refreshSheet();
+          if (mounted && catalog != null) await chooseSection(id);
+        } else {
+          tell('No timetable available. Use manual entry or import classes.');
+        }
+      }
+      return;
+    }
+    final choice = await showDialog<ClassChoice>(
+      context: context,
+      builder: (_) => PickSection(p, data, id),
+    );
+    if (!mounted || choice == null) return;
+    final section = choice.section;
+    final current = catalog!;
+    if (section != null &&
+        (current.term != data.term || !current.sections.contains(section))) {
+      tell('The sheet changed. Choose the section again.');
+      return;
+    }
+    update(() {
+      member = id ?? p.addPerson(choice.name);
+      if (id == null) p.compareWith(member);
+      if (section == null) return;
+      final old = p.links[member];
+      if (old != null &&
+          member != 0 &&
+          p.names[member] == old.section &&
+          !p.names.containsValue(section)) {
+        p.names[member] = section;
+      }
+      final link =
+          old != null &&
+              old.section == section &&
+              old.source == current.source &&
+              old.term == current.term
+          ? old.copy()
+          : SectionLink(current.source, section, current.term, current.fetched);
+      p.applySection(member, link, current);
+      stale.remove(member);
+      final first = current.rows.where((r) => link.takes(r)).firstOrNull;
+      if (first != null) p.day = first.day;
+    });
+    showTab(1);
+    if (section != null) tell('Loaded $section for ${p.names[member]}');
+  }
+
+  Future<void> chooseCourses() async {
+    final data = catalog!;
+    final id = member;
+    final picked = await showDialog<SectionLink>(
+      context: context,
+      builder: (_) => CoursePicker(data, p.links[id]!),
+    );
+    if (!mounted || picked == null) return;
+    if (data != catalog) {
+      tell('The sheet changed. Review your courses again.');
+      return;
+    }
+    update(() {
+      p.applySection(id, picked, data);
+      stale.remove(id);
+    });
+    tell('Courses updated for ${p.names[id]}');
+  }
+
   late Planner p = widget.plan;
   late bool temporary = widget.temporary;
   int tab = 0, member = 0;
@@ -72,7 +272,7 @@ class _WorkspaceState extends State<Workspace> {
     if (CampusApi.enabled) 'Campus',
   ];
   static const icons = [
-    Icons.groups_2_outlined,
+    Icons.access_time_rounded,
     Icons.calendar_view_week_outlined,
     Icons.event_available_outlined,
     Icons.school_outlined,
@@ -80,6 +280,8 @@ class _WorkspaceState extends State<Workspace> {
   ];
   @override
   void dispose() {
+    refreshTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     api.close();
     scroll.dispose();
     super.dispose();
@@ -114,15 +316,25 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   Future<void> edit({Booking? old, Span? slot}) async {
+    final before = catalog;
     final result = await showDialog<Object>(
       context: context,
       builder: (_) => BookingEditor(p, member, previous: old, slot: slot),
     );
     if (!mounted || result == null) return;
+    if (before != catalog &&
+        (old?.course != null ||
+            (result is Booking && p.conflict(result, editing: old) != null))) {
+      tell('The timetable changed. Review the class and try again.');
+      return;
+    }
     update(() {
-      if (old != null) p.entries.remove(old);
-      if (result is Booking) {
+      if (old != null) {
+        p.revise(old, result is Booking ? result : null);
+      } else if (result is Booking) {
         p.entries.add(result);
+      }
+      if (result is Booking) {
         p.day = result.day;
       }
     });
@@ -147,36 +359,24 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
-  Future<void> group() async {
+  Future<void> classmates() async {
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, refresh) {
-          Future<void> rename(int? id) async {
+          Future<void> rename(int id) async {
             final name = await showDialog<String>(
               context: ctx,
               builder: (_) => NameEditor(p, id),
             );
             if (!ctx.mounted || !mounted || name == null) return;
-            update(() {
-              if (id == null) {
-                member = p.addPerson(name);
-              } else {
-                p.names[id] = name;
-              }
-            });
-            if (id == null) {
-              Navigator.pop(ctx);
-              showTab(1);
-              tell('Add classes for $name');
-            } else {
-              refresh(() {});
-            }
+            update(() => p.names[id] = name);
+            refresh(() {});
           }
 
-          return FormBox('Manage group', [
+          return FormBox('Classmates', [
             Text(
-              'All timetables stay on this device. Add each person’s classes before planning together.',
+              'Choose a person to view their week. Classmate nicknames and schedule edits stay on this device.',
               style: type(14, weight: 500, color: secondary),
             ),
             gap(12),
@@ -186,9 +386,19 @@ class _WorkspaceState extends State<Workspace> {
                   Face(id, p.names[id]!),
                   space(10),
                   Expanded(
-                    child: Text(
-                      '${p.names[id]}${id == 0 ? ' (you)' : ''}',
-                      style: type(15),
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        member = id;
+                        showTab(1);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Text(
+                          '${p.names[id]}${id == 0 ? ' (you)' : ''}${p.links[id] == null || p.links[id]!.section == p.names[id] ? "" : " · ${p.links[id]!.section}"}',
+                          style: type(15),
+                        ),
+                      ),
                     ),
                   ),
                   IconButton(
@@ -224,7 +434,10 @@ class _WorkspaceState extends State<Workspace> {
               ),
             gap(14),
             FilledButton.icon(
-              onPressed: () => rename(null),
+              onPressed: () {
+                Navigator.pop(ctx);
+                chooseSection(null);
+              },
               icon: const Icon(Icons.add_rounded),
               label: const Text('Add classmate'),
             ),
@@ -235,8 +448,8 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   Future<void> options(String action) async {
-    if (action == 'group') {
-      await group();
+    if (action == 'people') {
+      await classmates();
       return;
     }
     if (action == 'about') {
@@ -254,7 +467,7 @@ class _WorkspaceState extends State<Workspace> {
           ),
           gap(14),
           Text(
-            'The sample group and classes are fictional. UniSync is an independent student project.',
+            'The sample week uses fictional classmates. UniSync is an independent student project.',
             style: type(13, color: secondary),
           ),
         ]),
@@ -272,6 +485,7 @@ class _WorkspaceState extends State<Workspace> {
     update(() {
       p = fresh ? Planner.empty(p.names[0]!) : Planner.example();
       member = 0;
+      stale.clear();
     });
     showTab(fresh ? 1 : 0);
   }
@@ -371,7 +585,7 @@ class _WorkspaceState extends State<Workspace> {
             tooltip: 'Workspace options',
             onSelected: options,
             itemBuilder: (_) => [
-              const PopupMenuItem(value: 'group', child: Text('Manage group')),
+              const PopupMenuItem(value: 'people', child: Text('Classmates')),
               const PopupMenuItem(value: 'about', child: Text('How it works')),
               const PopupMenuDivider(),
               const PopupMenuItem(value: 'fresh', child: Text('Start fresh')),
@@ -461,13 +675,14 @@ class _WorkspaceState extends State<Workspace> {
       (id) => update(() {
         if (!p.selected.remove(id)) p.selected.add(id);
       }),
-      group,
+      classmates,
+      add: () => chooseSection(null),
+      view: (id) {
+        member = id;
+        showTab(1);
+      },
     );
-    final missing = p.selected
-        .where(
-          (id) => !p.entries.any((b) => !b.session && b.members.contains(id)),
-        )
-        .toList();
+    final missing = p.selected.where((id) => !p.hasWeek(id)).toList();
     final hero = MatchCard(
       p,
       best,
@@ -534,28 +749,71 @@ class _WorkspaceState extends State<Workspace> {
         days(),
         gap(wide ? 22 : 16),
         if (missing.isNotEmpty) ...[
-          Panel(
-            pad: 14,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ClipRRect(
+            borderRadius: curve(22),
+            child: Stack(
               children: [
-                Text(
-                  'No classes entered for ${missing.map((id) => p.names[id]).join(", ")}. Empty hours count as free.',
-                  style: type(14, color: secondary),
-                ),
-                TextButton(
-                  onPressed: () {
-                    member = missing.first;
-                    showTab(1);
-                  },
-                  child: const Text('Add classes'),
+                const Positioned.fill(child: Campus()),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: FractionallySizedBox(
+                    widthFactor: .73,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'FAST ISLAMABAD',
+                          style: type(
+                            11,
+                            color: mint,
+                            weight: 800,
+                            spacing: 1.2,
+                          ),
+                        ),
+                        gap(10),
+                        Text(
+                          missing.first == 0
+                              ? 'Build your week'
+                              : 'Add ${p.names[missing.first]}’s week',
+                          style: type(23, color: white, weight: 800),
+                        ),
+                        gap(6),
+                        Text(
+                          'Choose a section to load classes, rooms and free time.',
+                          style: type(13, color: white, weight: 500),
+                        ),
+                        gap(14),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: mint,
+                            foregroundColor: pine,
+                          ),
+                          onPressed: () {
+                            member = missing.first;
+                            if (catalog != null) {
+                              chooseSection(member);
+                            } else {
+                              showTab(1);
+                            }
+                          },
+                          child: Text(
+                            waitingForSheet
+                                ? 'Loading classes…'
+                                : catalog == null
+                                ? 'Open timetable'
+                                : 'Choose section',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
           gap(14),
-        ],
-        if (wide)
+          availability,
+        ] else if (wide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -630,9 +888,37 @@ class _WorkspaceState extends State<Workspace> {
                       style: type(14, color: secondary, weight: 600),
                     ),
                     if (b.room.isNotEmpty)
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 15,
+                            color: accent,
+                          ),
+                          space(3),
+                          Expanded(
+                            child: Text(
+                              b.room,
+                              style: type(13, color: accent, weight: 700),
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (b.course != null)
                       Text(
-                        b.room,
-                        style: type(13, color: secondary, weight: 600),
+                        p.links[member]?.customized.contains(b.course) == true
+                            ? 'Edited locally'
+                            : [
+                                b.course!.split('|').first,
+                                if (b.course!.split('|').last.isNotEmpty)
+                                  b.course!.split('|').last,
+                              ].join(' · '),
+                        style: type(12, color: secondary, weight: 500),
+                      ),
+                    if (p.conflict(b, editing: b) != null)
+                      Text(
+                        'Overlaps another entry',
+                        style: type(12, color: warning),
                       ),
                   ],
                 ),
@@ -675,6 +961,10 @@ class _WorkspaceState extends State<Workspace> {
       builder: (_) => ImportDialog(p, member, api),
     );
     if (!mounted || classes == null || classes.isEmpty) return;
+    if (classes.any((b) => p.conflict(b) != null)) {
+      tell('The timetable changed. Review the import again.');
+      return;
+    }
     update(() {
       p.entries.addAll(classes);
       p.day = classes.first.day;
@@ -692,8 +982,8 @@ class _WorkspaceState extends State<Workspace> {
         title(
           'Timetable',
           TextButton.icon(
-            onPressed: group,
-            icon: const Icon(Icons.group_add_outlined, size: 19),
+            onPressed: classmates,
+            icon: const Icon(Icons.manage_accounts_outlined, size: 19),
             label: const Text('Manage'),
           ),
         ),
@@ -724,13 +1014,32 @@ class _WorkspaceState extends State<Workspace> {
           ],
         ),
         gap(12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: importClasses,
-            icon: const Icon(Icons.playlist_add_rounded),
-            label: const Text('Import classes'),
-          ),
+        ScheduleCard(
+          p,
+          member,
+          catalog,
+          busy: syncing || waitingForSheet,
+          report: stale.contains(member)
+              ? 'Section or course missing. Your last week is saved. Review your choices.'
+              : sheetStatus,
+          onSection: () => chooseSection(member),
+          onCourses: chooseCourses,
+          onRefresh: online ? refreshSheet : null,
+        ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            TextButton.icon(
+              onPressed: waitingForSheet ? null : () => chooseSection(null),
+              icon: const Icon(Icons.person_add_alt_outlined, size: 18),
+              label: const Text('Add classmate'),
+            ),
+            TextButton.icon(
+              onPressed: importClasses,
+              icon: const Icon(Icons.playlist_add_rounded, size: 18),
+              label: const Text('Import classes'),
+            ),
+          ],
         ),
         gap(6),
         days(dots: false),
@@ -748,6 +1057,18 @@ class _WorkspaceState extends State<Workspace> {
           ],
         ),
         gap(14),
+        if (p.hasWeek(member)) ...[FreeTimes(p, member), gap(12)],
+        if (member != 0 && p.hasWeek(member)) ...[
+          OutlinedButton.icon(
+            onPressed: () {
+              update(() => p.compareWith(member));
+              showTab(0);
+            },
+            icon: const Icon(Icons.compare_arrows),
+            label: const Text('Compare with me'),
+          ),
+          gap(10),
+        ],
         if (entries.isEmpty)
           empty(
             'Nothing scheduled for ${p.names[member]} on ${weekdays[p.day]}.',
