@@ -77,3 +77,9 @@ python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
 ```
 
 Open http://127.0.0.1:8000. The scanner sends a selected PNG or JPEG to this server after confirmation. Crop to a list of rows. A dense timetable grid can require manual correction. Images are processed in memory with a 5 MB and 12 megapixel limit. On a phone build, supply the full HTTPS API address including `/api` instead. Without the build flag the app uses offline text entry only. Keep this development server private.
+
+## Study
+
+Track assignment deadlines and exams in Pakistan time. The planner suggests separate 45-minute blocks across the next seven days in order of urgency, excluding your classes and sessions. They are suggestions and do not repeat every week. Marking work complete releases its suggested time. An exam deadline is a point in time. Enter the actual exam hours as a commitment if they should block meetings.
+
+Use **Study → Courses** to enter credit hours, grade points, and attendance targets. Blank grades are excluded from the credit-weighted GPA. The attendance estimate counts how many consecutive classes you need to attend to reach the target or how many absences still keep you at it. The sample values are fictional and all academic records stay local.

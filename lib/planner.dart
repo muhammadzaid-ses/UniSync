@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'academics.dart';
+
 const weekdays = [
   'Monday',
   'Tuesday',
@@ -99,6 +101,7 @@ class Planner {
   final List<Booking> entries;
   final Set<int> selected;
   final bool demo;
+  final Academics study;
   int day, minimum;
   Planner(
     this.names,
@@ -107,7 +110,8 @@ class Planner {
     this.day = 0,
     this.minimum = 60,
     this.demo = false,
-  });
+    Academics? study,
+  }) : study = study ?? Academics();
 
   factory Planner.empty(String name) => Planner({0: name}, [], {0});
   factory Planner.example() {
@@ -116,6 +120,7 @@ class Planner {
       [],
       {0, 1, 2, 3},
       demo: true,
+      study: Academics.example(),
     );
     void add(
       int id,
@@ -175,6 +180,41 @@ class Planner {
     return null;
   }
 
+  /// Allocate distinct personal study suggestions in deadline order.
+  /// These are previews only and never block the recurring timetable.
+  Map<Deadline, DateTime> suggestions(DateTime now) {
+    final dates =
+        study.deadlines.where((d) => !d.done && d.due.isAfter(now)).toList()
+          ..sort((a, b) => a.due.compareTo(b.due));
+    final suggestions = <Deadline, DateTime>{};
+    for (int offset = 0; offset < 7 && dates.isNotEmpty; offset++) {
+      final date = midnight(now).add(Duration(days: offset));
+      final from = offset == 0
+          ? ((minuteOfDay(now) +
+                        (now.second > 0 || now.millisecond > 0 ? 1 : 0) +
+                        14) ~/
+                    15 *
+                    15)
+                .clamp(morning, evening)
+          : morning;
+      if (from >= evening) continue;
+      final gaps = openings(forMember(0, date.weekday - 1), 45, from: from);
+      for (final gap in gaps) {
+        for (
+          int start = gap.start;
+          start + 45 <= gap.end && dates.isNotEmpty;
+          start += 45
+        ) {
+          final time = date.add(Duration(minutes: start));
+          final end = time.add(const Duration(minutes: 45));
+          dates.removeWhere((item) => item.due.isBefore(end));
+          if (dates.isNotEmpty) suggestions[dates.removeAt(0)] = time;
+        }
+      }
+    }
+    return suggestions;
+  }
+
   int addPerson(String name) {
     final id = names.keys.reduce((a, b) => a > b ? a : b) + 1;
     names[id] = name;
@@ -221,6 +261,7 @@ class Planner {
     'day': day,
     'minimum': minimum,
     'demo': demo,
+    'study': study,
   });
   factory Planner.decode(String data) {
     final j = jsonDecode(data) as Map<String, dynamic>;
@@ -233,6 +274,7 @@ class Planner {
       day: j['day'],
       minimum: j['minimum'],
       demo: j['demo'],
+      study: Academics.fromJson(j['study']),
     );
     if (!names.containsKey(0) ||
         !plan.selected.contains(0) ||

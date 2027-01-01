@@ -8,6 +8,7 @@ import 'api.dart';
 import 'editors.dart';
 import 'import_dialog.dart';
 import 'planner.dart';
+import 'study.dart';
 import 'widgets.dart';
 
 const storeKey = 'pk.unisync.planner.v1';
@@ -62,11 +63,12 @@ class _WorkspaceState extends State<Workspace> {
   Future<void> written = Future.value();
   final api = CampusApi();
   final scroll = ScrollController();
-  static const pages = ['Find time', 'Timetable', 'Sessions'];
+  static const pages = ['Find time', 'Timetable', 'Sessions', 'Study'];
   static const icons = [
     Icons.groups_2_outlined,
     Icons.calendar_view_week_outlined,
     Icons.event_available_outlined,
+    Icons.school_outlined,
   ];
   @override
   void dispose() {
@@ -255,7 +257,7 @@ class _WorkspaceState extends State<Workspace> {
     final ok = await confirm(
       context,
       fresh ? 'Start fresh?' : 'Load sample week?',
-      'This replaces all local people, classes and sessions. You cannot undo this.',
+      'This replaces local people, classes, sessions, grades and deadlines. You cannot undo this.',
       fresh ? 'Start fresh' : 'Load sample',
     );
     if (!mounted || !ok) return;
@@ -269,7 +271,7 @@ class _WorkspaceState extends State<Workspace> {
   Widget navigation(bool wide) => Row(
     mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max,
     children: [
-      for (int i = 0; i < 3; i++)
+      for (int i = 0; i < pages.length; i++)
         if (wide)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -302,7 +304,7 @@ class _WorkspaceState extends State<Workspace> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AnimatedContainer(
-                        duration: const Duration(milliseconds: 190),
+                        duration: motion(context, 190),
                         padding: const EdgeInsets.symmetric(
                           vertical: 4,
                           horizontal: 18,
@@ -842,11 +844,22 @@ class _WorkspaceState extends State<Workspace> {
                       inset,
                       28,
                     ),
-                    child: switch (tab) {
-                      0 => finder(wide),
-                      1 => timetable(),
-                      _ => sessions(),
-                    },
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey(tab),
+                      duration: motion(context, 250),
+                      curve: Curves.easeOutCubic,
+                      tween: Tween(begin: 0, end: 1),
+                      builder: (_, v, child) => Transform.translate(
+                        offset: Offset(0, (1 - v) * 10),
+                        child: Opacity(opacity: .45 + .55 * v, child: child),
+                      ),
+                      child: switch (tab) {
+                        0 => finder(wide),
+                        1 => timetable(),
+                        2 => sessions(),
+                        _ => StudyPage(p, update),
+                      },
+                    ),
                   ),
                 ),
               ),

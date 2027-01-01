@@ -20,6 +20,11 @@ const swatches = [
   Color(0xffb5e1fc),
 ];
 
+Duration motion(BuildContext context, int milliseconds) =>
+    MediaQuery.disableAnimationsOf(context)
+    ? Duration.zero
+    : Duration(milliseconds: milliseconds);
+
 TextStyle type(
   double size, {
   Color color = ink,
@@ -187,7 +192,7 @@ class Days extends StatelessWidget {
                   onTap: () => change(i),
                   borderRadius: curve(13),
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
+                    duration: motion(context, 180),
                     padding: const EdgeInsets.symmetric(
                       vertical: 10,
                       horizontal: 2,
@@ -407,7 +412,7 @@ class Availability extends StatelessWidget {
             ),
           ),
           gap(5),
-          for (final id in p.names.keys) _row(id, left),
+          for (final id in p.names.keys) _row(context, id, left),
           gap(13),
           const Divider(height: 1, color: rule),
           gap(14),
@@ -441,7 +446,7 @@ class Availability extends StatelessWidget {
     );
   }
 
-  Widget _row(int id, double left) {
+  Widget _row(BuildContext context, int id, double left) {
     final checked = p.selected.contains(id);
     final blocks = p.forMember(id, p.day);
     final name = p.names[id]!;
@@ -454,7 +459,7 @@ class Availability extends StatelessWidget {
         borderRadius: curve(9),
         child: AnimatedOpacity(
           opacity: checked ? 1 : .40,
-          duration: const Duration(milliseconds: 180),
+          duration: motion(context, 180),
           child: Row(
             children: [
               SizedBox(
