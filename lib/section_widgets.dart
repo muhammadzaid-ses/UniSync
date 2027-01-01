@@ -325,7 +325,7 @@ class _CoursePickerState extends State<CoursePicker> {
                                 if (row.optional) row.kind,
                               ].join(' · '),
                             if (local)
-                              'Edited on this device'
+                              'Personal edit'
                             else
                               for (final r in details)
                                 '${weekdays[r.day].substring(0, 3)} · ${Span(r.start, r.end).label} · ${r.room}',

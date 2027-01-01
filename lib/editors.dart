@@ -261,7 +261,7 @@ class _BookingEditorState extends State<BookingEditor> {
           Text(error!, style: type(14, color: warning))
         else if (session)
           Text(
-            'Saves to this device. You can copy an invite after saving.',
+            'Saves to your account. You can copy an invite after saving.',
             style: type(13, weight: 500, color: secondary),
           )
         else

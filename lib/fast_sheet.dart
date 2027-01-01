@@ -267,14 +267,19 @@ Catalog parseSheet(String index, Map<int, String> pages) {
 }
 
 /// Phones fetch public view-only tabs directly. Web uses a same-origin proxy.
-Future<Catalog> downloadSheet(http.Client client, {Uri? proxy}) async {
+Future<Catalog> downloadSheet(
+  http.Client client, {
+  Future<http.Response> Function(String)? authenticated,
+}) async {
   Future<String> fetch(String? gid) async {
-    final uri = proxy == null
-        ? Uri.parse(
-            gid == null ? sheetPage : '$sheetPage/sheet?headers=true&gid=$gid',
-          )
-        : proxy.resolve('timetable/${gid ?? "index"}');
-    final r = await client.get(uri).timeout(const Duration(seconds: 25));
+    final uri = Uri.parse(
+      gid == null ? sheetPage : '$sheetPage/sheet?headers=true&gid=$gid',
+    );
+    final r =
+        await (authenticated != null
+                ? authenticated(gid ?? "index")
+                : client.get(uri))
+            .timeout(const Duration(seconds: 25));
     if (r.statusCode != 200 || r.bodyBytes.length > 2000000) {
       throw const FormatException('University sheet unavailable');
     }
@@ -284,10 +289,15 @@ Future<Catalog> downloadSheet(http.Client client, {Uri? proxy}) async {
   final index = await fetch(null);
   final tabs = dailyTabs(index);
   final pages = <int, String>{};
-  await Future.wait(
-    tabs.entries.map((e) async {
-      pages[e.key] = await fetch(e.value);
-    }),
-  );
+  // Leave browser connections free for chats, saves and sign-out.
+  final remaining = tabs.entries.iterator;
+  Future<void> worker() async {
+    while (remaining.moveNext()) {
+      final day = remaining.current;
+      pages[day.key] = await fetch(day.value);
+    }
+  }
+
+  await Future.wait(List.generate(3, (_) => worker()));
   return parseSheet(index, pages);
 }

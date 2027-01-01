@@ -1,44 +1,90 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiError implements Exception {
   final String message;
-  const ApiError(this.message);
+  final int? status;
+  const ApiError(this.message, [this.status]);
   @override
   String toString() => message;
 }
 
-/// Optional server. Standalone builds make no API calls.
+/// One client per login. Tokens are held in memory and never written to disk.
 class CampusApi {
-  static const root = String.fromEnvironment('UNISYNC_API');
+  static const root = String.fromEnvironment(
+    'UNISYNC_API',
+    defaultValue: kIsWeb ? '/api' : '',
+  );
   static const enabled = root != '';
   final http.Client client;
+  final VoidCallback? onExpired;
   String? _session;
+  String? handle;
+  Timer? _expiry;
   bool get signedIn => _session != null;
-  CampusApi({http.Client? client}) : client = client ?? http.Client();
-  void close() => client.close();
+  bool _closed = false;
+  CampusApi({http.Client? client, this.onExpired})
+    : client = client ?? http.Client();
+
+  void close() {
+    _closed = true;
+    _expiry?.cancel();
+    _session = null;
+    handle = null;
+    client.close();
+  }
+
+  void expire() {
+    if (!signedIn) return;
+    _expiry?.cancel();
+    _session = null;
+    handle = null;
+    onExpired?.call();
+  }
+
+  Uri endpoint(String path) {
+    if (!enabled) {
+      throw const ApiError(
+        'Set UNISYNC_API to the HTTPS address of your UniSync server.',
+      );
+    }
+    final uri = Uri.base.resolve('$root/$path');
+    if (uri.scheme != 'https' &&
+        !(uri.scheme == 'http' &&
+            ['localhost', '127.0.0.1', '::1'].contains(uri.host))) {
+      throw const ApiError('Open UniSync on its secure server to continue.');
+    }
+    return uri;
+  }
+
+  Future<http.Response> _request(http.Request request) async {
+    if (_closed) throw const ApiError('Sign in again.');
+    request.followRedirects = false;
+    if (signedIn) request.headers['Authorization'] = 'Bearer $_session';
+    final response = await client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 35));
+    if (response.statusCode == 401) expire();
+    return response;
+  }
+
+  // Only the same configured API can receive session credentials.
+  Future<http.Response> timetable(String tab) =>
+      _request(http.Request('GET', endpoint('timetable/$tab')));
 
   Future<Map<String, dynamic>> send(
     String path, {
     Object? data,
     Uint8List? image,
   }) async {
-    if (!enabled) throw const ApiError('This build runs offline.');
-    final uri = Uri.base.resolve('$root/$path');
-    if (uri.scheme != 'https' &&
-        !['localhost', '127.0.0.1', '::1'].contains(uri.host)) {
-      throw const ApiError(
-        'Configure an HTTPS server or a local development server.',
-      );
-    }
     final request = http.Request(
       data == null && image == null ? 'GET' : 'POST',
-      uri,
-    )..followRedirects = false;
-    if (_session != null) request.headers['Authorization'] = 'Bearer $_session';
+      endpoint(path),
+    );
     if (image != null) {
       request.headers['Content-Type'] = 'application/octet-stream';
       request.bodyBytes = image;
@@ -47,18 +93,15 @@ class CampusApi {
       request.bodyBytes = utf8.encode(jsonEncode(data));
     }
     try {
-      final response = await client
-          .send(request)
-          .then(http.Response.fromStream)
-          .timeout(const Duration(seconds: 40));
+      final response = await _request(request);
       final result =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-      if (response.statusCode == 401) _session = null;
       if (response.statusCode >= 300) {
         throw ApiError(
           result['detail'] is String
               ? result['detail']
               : 'Check the details and try again.',
+          response.statusCode,
         );
       }
       return result;
@@ -66,24 +109,51 @@ class CampusApi {
       rethrow;
     } catch (_) {
       throw const ApiError(
-        'Could not reach the campus server. Check your connection and try again.',
+        'Could not reach UniSync. Check your connection and try again.',
       );
     }
   }
 
-  Future<void> signIn(String handle, String password, bool create) async {
-    final result = await send(
-      create ? 'register' : 'login',
-      data: {'handle': handle, 'password': password},
+  Future<Map<String, dynamic>> requestCode(String phone) =>
+      send('auth/send', data: {'phone': phone});
+
+  /// A new account returns a short-lived, single-use profile setup ticket.
+  Future<String?> verifyCode(String challenge, String code) async {
+    final data = await send(
+      'auth/verify',
+      data: {'challenge': challenge, 'code': code},
     );
-    _session = result['token'] as String;
+    if (data['ticket'] != null) return data['ticket'] as String;
+    _accept(data);
+    return null;
+  }
+
+  Future<void> chooseName(String ticket, String nickname) async {
+    _accept(
+      await send(
+        'auth/profile',
+        data: {'ticket': ticket, 'nickname': nickname},
+      ),
+    );
+  }
+
+  void _accept(Map<String, dynamic> data) {
+    if (_closed) return;
+    _session = data['token'] as String;
+    handle = data['handle'] as String;
+    _expiry?.cancel();
+    _expiry = Timer(Duration(seconds: data['expires_in'] as int), expire);
   }
 
   Future<void> signOut() async {
     try {
-      await send('logout', data: {});
+      if (signedIn) {
+        await send('logout', data: {}).timeout(const Duration(seconds: 6));
+      }
+    } catch (_) {
+      // A disconnected phone must still be able to clear its session.
     } finally {
-      _session = null;
+      expire();
     }
   }
 }

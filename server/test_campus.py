@@ -9,6 +9,7 @@ import httpx
 
 from server import campus
 from server.app import app
+from server.test_identity import fixture_user
 
 
 class CampusTest(unittest.TestCase):
@@ -17,23 +18,14 @@ class CampusTest(unittest.TestCase):
         self.enterContext(patch.object(campus, "DATABASE", Path(tmp) / "test.sqlite"))
         self.enterContext(patch.object(campus, "_windows", campus.defaultdict(campus.deque)))
         self.client = self.enterContext(TestClient(app))
-        self.me = self.register("alice")
-        self.other = self.register("sana")
-
-    def register(self, handle):
-        result = self.client.post("/api/register", json={"handle": handle, "password": "unit-test-phrase"})
-        self.assertEqual(result.status_code, 200, result.text)
-        return {"Authorization": "Bearer " + result.json()["token"]}
+        self.me = fixture_user("alice")
+        self.other = fixture_user("sana")
 
     def test_sessions(self):
         self.assertEqual(self.client.get("/api/friends").status_code, 401)
         self.client.post("/api/logout", headers=self.me)
         self.assertEqual(self.client.get("/api/friends", headers=self.me).status_code, 401)
-        for password, status in [("bad", 422), ("incorrect-secret", 401), ("unit-test-phrase", 200)]:
-            result = self.client.post("/api/login", json={"handle": "alice", "password": password})
-            self.assertEqual(result.status_code, status)
-            self.assertNotIn(password, result.text)
-            self.assertEqual(result.headers["Cache-Control"], "no-store")
+        self.assertEqual(self.client.get("/api/friends", headers=self.other).headers["Cache-Control"], "no-store")
 
     def test_grant_snapshot_and_revocation(self):
         def friends():

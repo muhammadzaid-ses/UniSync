@@ -85,7 +85,7 @@ class Catalog {
   );
 }
 
-/// The sheet stays read-only. Per-person choices are stored on the device.
+/// The sheet stays read-only. Per-person choices are saved in the account planner.
 class SectionLink {
   final String source, section;
   final Set<String> dropped, added, customized;

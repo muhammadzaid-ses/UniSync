@@ -8,6 +8,7 @@ from urllib.request import HTTPRedirectHandler, build_opener
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
+from .campus import User
 
 SHEET = os.getenv("UNISYNC_SHEET_ID", "1vlTuotLw34fedME3gNQj09cZw-todVomxAiu5P1wZ6Q")
 if not re.fullmatch(r"[A-Za-z0-9_-]{20,100}", SHEET):
@@ -47,6 +48,6 @@ def _fetch(tab: str, window: int) -> str:
 
 
 @router.get("/timetable/{tab}", response_class=PlainTextResponse)
-def timetable(tab: str):
+def timetable(tab: str, user: User):
     return PlainTextResponse(_fetch(tab, int(monotonic() // 900)),
                              headers={"X-Content-Type-Options": "nosniff"})

@@ -1,1 +1,1 @@
-Optional offline snapshot. Run dart run tool/refresh_sheet.dart before building for offline use.
+Optional public sheet snapshot. Run dart run tool/refresh_sheet.dart before building to prefill the catalogue. Phone sign-in still requires the server.

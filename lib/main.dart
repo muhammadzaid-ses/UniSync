@@ -1,8 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show listEquals;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'account.dart';
+import 'phone_login.dart';
+import 'chats.dart';
 
 import 'api.dart';
 import 'campus_page.dart';
@@ -15,27 +21,70 @@ import 'planner.dart';
 import 'study.dart';
 import 'widgets.dart';
 
-const storeKey = 'pk.unisync.planner.v1';
-
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final store = SharedPreferencesAsync();
-  var plan = Planner.empty('Me');
-  var temporary = false;
-  try {
-    final saved = await store.getString(storeKey);
-    if (saved != null) plan = Planner.decode(saved);
-  } catch (_) {
-    temporary = true;
+  runApp(const OnlineApp());
+}
+
+/// Replacing the navigator on logout also dismisses every open editor and chat.
+class OnlineApp extends StatefulWidget {
+  const OnlineApp({super.key});
+  @override
+  State<OnlineApp> createState() => _OnlineAppState();
+}
+
+class _OnlineAppState extends State<OnlineApp> {
+  late CampusApi api = CampusApi(onExpired: reset);
+  AccountPlanner? account;
+  void reset() {
+    if (!mounted) return;
+    TextInput.finishAutofillContext(shouldSave: false);
+    account?.dispose();
+    api.close();
+    setState(() {
+      account = null;
+      api = CampusApi(onExpired: reset);
+    });
   }
-  runApp(
-    UniSync(
-      plan,
-      service: SheetService(),
-      save: temporary ? null : (data) => store.setString(storeKey, data),
-      temporary: temporary,
-    ),
-  );
+
+  Future<void> load() async {
+    final client = api;
+    final next = await AccountPlanner.load(client);
+    if (!mounted || api != client) {
+      next.dispose();
+      return;
+    }
+    account?.dispose();
+    setState(() => account = next);
+  }
+
+  @override
+  void dispose() {
+    account?.dispose();
+    api.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = account;
+    return MaterialApp(
+      key: ObjectKey(active ?? api),
+      debugShowCheckedModeBanner: false,
+      title: 'UniSync',
+      theme: appTheme(),
+      home: active == null
+          ? PhoneLogin(api, load)
+          : Workspace(
+              active.initial,
+              null,
+              false,
+              SheetService(api),
+              account: active,
+              reload: load,
+            ),
+    );
+  }
 }
 
 class UniSync extends StatelessWidget {
@@ -64,11 +113,15 @@ class Workspace extends StatefulWidget {
   final Future<void> Function(String data)? save;
   final bool temporary;
   final SheetService? service;
+  final AccountPlanner? account;
+  final Future<void> Function()? reload;
   const Workspace(
     this.plan,
     this.save,
     this.temporary,
     this.service, {
+    this.account,
+    this.reload,
     super.key,
   });
   @override
@@ -104,6 +157,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) widget.account?.check();
     if (state == AppLifecycleState.resumed &&
         online &&
         (lastAttempt == null ||
@@ -129,11 +183,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   void install(Catalog next) {
-    update(() {
+    // A new check time or a reordered sheet alone must not create a revision
+    // and force another signed-in device to reload its planner.
+    List<String> rows() => p.entries.map(jsonEncode).toList()..sort();
+    final previous = rows();
+    setState(() {
       catalog = next;
       stale = p.syncCatalog(next).toSet();
       sheetStatus = '';
     });
+    if (!listEquals(previous, rows())) persist();
   }
 
   Future<void> refreshSheet() async {
@@ -261,34 +320,41 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   late bool temporary = widget.temporary;
   int tab = 0, member = 0;
   Future<void> written = Future.value();
-  final api = CampusApi();
+  late final api = widget.account?.api ?? CampusApi();
   final scroll = ScrollController();
   static const pages = [
     'Find time',
     'Timetable',
     'Sessions',
     'Study',
-    if (CampusApi.enabled) 'Campus',
+    'Chats',
+    'Campus',
   ];
   static const icons = [
     Icons.access_time_rounded,
     Icons.calendar_month_outlined,
     Icons.event_available_outlined,
     Icons.school_outlined,
-    if (CampusApi.enabled) Icons.apartment_rounded,
+    Icons.forum_outlined,
+    Icons.apartment_rounded,
   ];
   @override
   void dispose() {
     refreshTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    api.close();
+    if (widget.account == null) api.close();
     scroll.dispose();
     super.dispose();
   }
 
   void update(VoidCallback mutate) {
     setState(mutate);
+    persist();
+  }
+
+  void persist() {
     final snapshot = p.encode();
+    widget.account?.save(snapshot);
     if (widget.save == null || temporary) return;
     written = written.then((_) => widget.save!(snapshot)).catchError((
       Object e,
@@ -375,7 +441,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
           return FormBox('Classmates', [
             Text(
-              'Choose a person to view their week. Classmate nicknames and schedule edits stay on this device.',
+              'Choose a person to view their week. These personal labels only appear in your planner. Chats use verified profile nicknames.',
               style: type(14, weight: 500, color: secondary),
             ),
             gap(12),
@@ -400,11 +466,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Rename ${p.names[id]}',
-                    onPressed: () => rename(id),
-                    icon: const Icon(Icons.edit_outlined, size: 20),
-                  ),
+                  if (id != 0 || widget.account == null)
+                    IconButton(
+                      tooltip: 'Rename ${p.names[id]}',
+                      onPressed: () => rename(id),
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                    ),
                   if (id != 0)
                     IconButton(
                       tooltip: 'Remove ${p.names[id]}',
@@ -446,7 +513,55 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> logout() async {
+    final pending = widget.account;
+    if (pending != null) {
+      await pending.flush();
+      if (!mounted) return;
+      if (pending.unsaved &&
+          !await confirm(
+            context,
+            'Unsaved changes',
+            'Sign out and discard edits that have not reached the server?',
+            'Sign out',
+          )) {
+        return;
+      }
+    }
+    await api.signOut();
+  }
+
+  Future<void> syncAction() async {
+    final account = widget.account!;
+    if (!account.conflict) {
+      if (account.unsaved) {
+        await account.flush();
+      } else {
+        await account.check();
+      }
+      return;
+    }
+    if (account.unsaved &&
+        !await confirm(
+          context,
+          'Load saved week?',
+          'This discards your unsynced edits and loads the latest saved timetable.',
+          'Reload',
+        )) {
+      return;
+    }
+    try {
+      await widget.reload!();
+    } catch (_) {
+      if (mounted) tell('Unable to reload. Try again.');
+    }
+  }
+
   Future<void> options(String action) async {
+    if (action == 'logout') {
+      await logout();
+      return;
+    }
     if (action == 'people') {
       await classmates();
       return;
@@ -461,7 +576,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           ),
           gap(14),
           Text(
-            'Your planner stays on this device. Copied invites include only session details. In connected builds, Campus lets you share busy hours separately.',
+            'Your planner syncs to your phone account. Campus lets you share busy hours. Chats use your original profile nickname.',
             style: type(14, weight: 500),
           ),
           gap(14),
@@ -477,12 +592,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final ok = await confirm(
       context,
       fresh ? 'Start fresh?' : 'Load sample week?',
-      'This replaces local people, classes, sessions, grades and deadlines. You cannot undo this.',
+      'This replaces the people, classes, sessions, grades and deadlines in your account planner on every device. Chats and friends stay unchanged.',
       fresh ? 'Start fresh' : 'Load sample',
     );
     if (!mounted || !ok) return;
     update(() {
       p = fresh ? Planner.empty(p.names[0]!) : Planner.example();
+      if (api.signedIn) p.names[0] = api.handle!;
       member = 0;
       stale.clear();
     });
@@ -584,6 +700,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'people', child: Text('Classmates')),
               const PopupMenuItem(value: 'about', child: Text('How it works')),
+              if (api.signedIn)
+                const PopupMenuItem(value: 'logout', child: Text('Sign out')),
               const PopupMenuDivider(),
               const PopupMenuItem(value: 'fresh', child: Text('Start fresh')),
               const PopupMenuItem(
@@ -596,7 +714,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               child: Row(
                 children: [
                   Text(
-                    p.demo ? 'Demo week' : 'My week',
+                    api.signedIn
+                        ? '@${api.handle}'
+                        : p.demo
+                        ? 'Demo week'
+                        : 'My week',
                     style: type(13, color: secondary),
                   ),
                   space(9),
@@ -917,7 +1039,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     if (b.course != null)
                       Text(
                         p.links[member]?.customized.contains(b.course) == true
-                            ? 'Edited locally'
+                            ? 'Personal edit'
                             : [
                                 b.course!.split('|').first,
                                 if (b.course!.split('|').last.isNotEmpty)
@@ -1129,7 +1251,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         ),
         gap(9),
         Text(
-          'Weekly study plans saved on this device.',
+          'Weekly study plans saved to your account.',
           style: type(14, color: secondary, weight: 500),
         ),
         gap(20),
@@ -1181,6 +1303,29 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ),
               ),
             ),
+            if (widget.account case final active?)
+              ListenableBuilder(
+                listenable: active,
+                builder: (_, _) => active.problem == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                active.problem!,
+                                style: type(13, color: warning),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: syncAction,
+                              child: Text(active.conflict ? 'Reload' : 'Retry'),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
             if (temporary)
               Padding(
                 padding: const EdgeInsets.all(10),
@@ -1217,7 +1362,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         1 => timetable(),
                         2 => sessions(),
                         3 => StudyPage(p, update),
-                        _ => CampusPage(api, p),
+                        4 => ChatsPage(api, () => showTab(5)),
+                        _ => CampusPage(api, p, onSignOut: logout),
                       },
                     ),
                   ),

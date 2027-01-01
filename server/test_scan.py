@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
 
 from server.app import app
+from server.test_identity import fixture_user
 
 
 class ScanTest(unittest.TestCase):
@@ -18,6 +19,7 @@ class ScanTest(unittest.TestCase):
 
     def test_invalid_images(self):
         with TestClient(app) as client:
+            client.headers.update(fixture_user("Scanner"))
             self.assertEqual(client.post("/api/scan", content=b"invalid").status_code, 422)
             self.assertEqual(client.post("/api/scan", content=b"x" * 5242881).status_code, 413)
 
@@ -30,6 +32,7 @@ class ScanTest(unittest.TestCase):
         buf = io.BytesIO()
         image.save(buf, format="PNG")
         with TestClient(app) as client:
+            client.headers.update(fixture_user("Scanner"))
             result = client.post("/api/scan", content=buf.getvalue())
             self.assertEqual(result.status_code, 200, result.text)
             self.assertIn("Algebra", result.json()["text"])

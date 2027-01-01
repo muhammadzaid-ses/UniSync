@@ -1,0 +1,17 @@
+**
+!pubspec.yaml
+!pubspec.lock
+!lib/
+!lib/**
+!web/
+!web/**
+!assets/
+!assets/**
+!server/
+!server/requirements.txt
+!server/*.py
+assets/schedules/*.json*
+**/.env*
+**/*.sqlite*
+**/*.db
+server/test_*.py

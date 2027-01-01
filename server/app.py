@@ -1,7 +1,8 @@
-"""Single-campus pilot. Serve the Flutter build and the optional API together."""
-from contextlib import asynccontextmanager
+"""Serve the Flutter client and phone-authenticated API together."""
+
 import io
 import subprocess
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -11,7 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 from starlette.concurrency import run_in_threadpool
 
-from .campus import init_db, limit, router
+from . import chats, identity
+from .campus import User, init_db, limit, router
 from .sheets import router as sheet_router
 
 
@@ -23,7 +25,14 @@ async def lifespan(app):
 
 app = FastAPI(title="UniSync", lifespan=lifespan)
 app.include_router(router)
+app.include_router(identity.router)
+app.include_router(chats.router)
 app.include_router(sheet_router)
+
+
+@app.get("/healthz", include_in_schema=False)
+def health():
+    return {"status": "ok"}
 
 
 @app.middleware("http")
@@ -36,9 +45,8 @@ async def privacy(request: Request, call_next):
 
 @app.exception_handler(RequestValidationError)
 async def invalid(request, error):
-    # Validation errors must not echo passwords or submitted messages.
+    # Validation errors must not echo codes, phone numbers or messages.
     return JSONResponse(status_code=422, content={"detail": "Check the submitted fields."})
-
 
 
 MAX_BYTES = 5 * 1024 * 1024
@@ -59,7 +67,10 @@ def read_image(raw: bytes) -> str:
     try:
         result = subprocess.run(
             ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "6"],
-            input=buf.getvalue(), capture_output=True, timeout=15, check=True,
+            input=buf.getvalue(),
+            capture_output=True,
+            timeout=15,
+            check=True,
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise HTTPException(503, "Scanner unavailable. Paste text instead.") from exc
@@ -70,7 +81,7 @@ def read_image(raw: bytes) -> str:
 
 
 @app.post("/api/scan")
-async def scan(request: Request):
+async def scan(request: Request, user: User):
     limit("scan", request.client.host, 10)
     raw = bytearray()
     async for part in request.stream():

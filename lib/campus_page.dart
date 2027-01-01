@@ -10,7 +10,7 @@ import 'widgets.dart';
 typedef RecordData = Map<String, dynamic>;
 const categories = ['Market', 'Lost & found', 'Events', 'Communities'];
 
-/// The request format is intentionally separate from the local backup format.
+/// The request format is intentionally separate from the private account planner.
 List<Map<String, int>> busyTimes(Planner p) => [
   for (final b in p.entries)
     if (b.members.contains(0)) {'day': b.day, 'start': b.start, 'end': b.end},
@@ -25,7 +25,8 @@ String sharedAt(int stamp) {
 }
 
 class CampusPage extends StatefulWidget {
-  const CampusPage(this.api, this.plan, {super.key});
+  const CampusPage(this.api, this.plan, {super.key, this.onSignOut});
+  final Future<void> Function()? onSignOut;
   final CampusApi api;
   final Planner plan;
   @override
@@ -37,10 +38,8 @@ class _CampusPageState extends State<CampusPage> {
   RecordData? profile;
   List<RecordData> posts = [];
   final selected = <String>{};
-  final handle = TextEditingController();
-  final password = TextEditingController();
   final question = TextEditingController();
-  bool registering = false, busy = false;
+  bool busy = false;
   int section = 0;
   String category = categories.first;
   String? issue, answer;
@@ -53,8 +52,6 @@ class _CampusPageState extends State<CampusPage> {
 
   @override
   void dispose() {
-    handle.dispose();
-    password.dispose();
     question.dispose();
     super.dispose();
   }
@@ -105,85 +102,6 @@ class _CampusPageState extends State<CampusPage> {
         await api.send(path, data: data);
         await refresh();
       });
-
-  Widget account() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Cover(
-        padding: 28,
-        child: Text('Meet your\ncampus', style: heading(32, color: paper)),
-      ),
-      gap(15),
-      Panel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              registering ? 'Create an account' : 'Campus sign in',
-              style: heading(23),
-            ),
-            gap(8),
-            Text(
-              'Connect with friends or post on the board. Your local planner stays on this device, even when you sign out.',
-              style: type(13, weight: 500, color: secondary),
-            ),
-            gap(18),
-            TextField(
-              controller: handle,
-              maxLength: 24,
-              autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'Username',
-                helperText: '3–24 letters, digits or underscores',
-                counterText: '',
-              ),
-            ),
-            gap(14),
-            TextField(
-              controller: password,
-              maxLength: 128,
-              obscureText: true,
-              enableSuggestions: false,
-              autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'Password',
-                helperText: 'At least 12 characters',
-                counterText: '',
-              ),
-            ),
-            gap(16),
-            FilledButton(
-              onPressed: () => run(() async {
-                final name = handle.text.trim().toLowerCase();
-                if (!RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(name) ||
-                    password.text.length < 12) {
-                  throw const ApiError(
-                    'Check your username and password length.',
-                  );
-                }
-                await api.signIn(name, password.text, registering);
-                if (!mounted) return;
-                password.clear();
-                await refresh();
-              }),
-              child: Text(registering ? 'Create account' : 'Sign in'),
-            ),
-            TextButton(
-              onPressed: () => setState(() {
-                registering = !registering;
-                issue = null;
-              }),
-              child: Text(
-                registering
-                    ? 'Already registered? Sign in'
-                    : 'Create a campus account',
-              ),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
 
   Future<void> invite() => run(() async {
     final code = (await api.send('invite', data: {}))['code'] as String;
@@ -249,7 +167,7 @@ class _CampusPageState extends State<CampusPage> {
     final yes = await confirm(
       context,
       'Share your busy hours?',
-      'Send ${hours.length} weekly time ranges to all current and future friends. Names, subjects and locations stay here. Update after changes or stop sharing at any time.',
+      'Send ${hours.length} weekly time ranges to all current and future friends. Friends won’t see subjects or rooms. Update after changes or stop sharing at any time.',
       'Share hours',
     );
     if (mounted && yes) await change('availability', {'intervals': hours});
@@ -625,7 +543,9 @@ class _CampusPageState extends State<CampusPage> {
               ),
               IconButton(
                 tooltip: 'Sign out',
-                onPressed: busy ? null : () => run(api.signOut),
+                onPressed: busy
+                    ? null
+                    : () => run(widget.onSignOut ?? api.signOut),
                 icon: const Icon(Icons.logout_rounded),
               ),
             ],
@@ -642,7 +562,7 @@ class _CampusPageState extends State<CampusPage> {
           child: user == null
               ? (api.signedIn
                     ? const Text('Refresh to load your account.')
-                    : account())
+                    : const Text('Sign in by phone to continue.'))
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

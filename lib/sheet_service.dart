@@ -20,6 +20,8 @@ Future<Catalog> _nativeDownload(String unused) async {
 }
 
 class SheetService {
+  final CampusApi? api;
+  SheetService([this.api]);
   bool get online => !kIsWeb || CampusApi.enabled;
   Future<Catalog?> cached() async {
     Catalog? latest;
@@ -56,8 +58,7 @@ class SheetService {
       if (!online) throw const FormatException('Offline build');
       final client = http.Client();
       try {
-        final proxy = Uri.base.resolve('${CampusApi.root}/');
-        data = await downloadSheet(client, proxy: proxy);
+        data = await downloadSheet(client, authenticated: api!.timetable);
       } finally {
         client.close();
       }

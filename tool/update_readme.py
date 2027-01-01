@@ -10,8 +10,16 @@ README = ROOT / "README.md"
 
 # Each new endpoint needs a short reader-facing description before release.
 ENDPOINTS = {
-    "POST /api/register": "Create a pilot account and issue a session.",
-    "POST /api/login": "Sign in with a handle and password.",
+    "POST /api/auth/send": "Request an SMS and receive a temporary challenge.",
+    "POST /api/auth/verify": "Exchange a challenge and valid code for a session or setup ticket.",
+    "POST /api/auth/profile": "Redeem a setup ticket to claim a unique nickname once.",
+    "GET /api/planner": "Read your saved planner. Send `since` to skip an unchanged snapshot.",
+    "POST /api/planner": "Save a private snapshot with its expected revision.",
+    "GET /api/chats": "List your conversations and pending group invitations.",
+    "POST /api/chats": "Start a direct chat or invite verified friends to a group.",
+    "POST /api/chats/{chat}/membership": "Accept or decline an invitation, or leave a group.",
+    "GET /api/chats/{chat}/messages": "Read up to 50 messages. Page with `before` or `after`.",
+    "POST /api/chats/{chat}/messages": "Send text with a retry identifier. The session supplies the sender.",
     "POST /api/logout": "Revoke the current session.",
     "POST /api/availability": "Replace the shared busy intervals or stop sharing with `null`.",
     "POST /api/invite": "Generate a single-use friend code valid for 15 minutes.",

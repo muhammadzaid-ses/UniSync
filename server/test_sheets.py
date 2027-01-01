@@ -26,7 +26,7 @@ class SheetRelayTest(unittest.TestCase):
         self.assertEqual(opener.open.call_count, 2)
         opener.open.assert_called_with(sheets.ROOT + "/sheet?headers=true&gid=321", timeout=18)
         with patch("server.sheets.monotonic", return_value=900):
-            response = sheets.timetable("321")
+            response = sheets.timetable("321", "Tester")
         self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
         self.assertTrue(response.headers["Content-Type"].startswith("text/plain"))
         self.assertIn(b"Example", response.body)

@@ -10,7 +10,7 @@ import 'package:unisync/planner.dart';
 import 'package:unisync/widgets.dart';
 
 void main() {
-  test('only your busy times leave the planner', () {
+  test('only your busy times are shared with friends', () {
     final p = Planner.empty('Zaid');
     p.addPerson('Ali');
     p.entries.addAll([
@@ -34,7 +34,13 @@ void main() {
     final api = CampusApi(
       client: MockClient((r) async {
         http.Response send(Object json) => http.Response(jsonEncode(json), 200);
-        if (r.url.path.endsWith('/login')) return send({'token': 'demo-token'});
+        if (r.url.path.endsWith('/auth/verify')) {
+          return send({
+            'token': 'demo-token',
+            'handle': 'alice',
+            'expires_in': 43200,
+          });
+        }
         expect(r.headers['Authorization'], 'Bearer demo-token');
         switch (r.url.pathSegments.last) {
           case 'friends':
@@ -74,6 +80,7 @@ void main() {
       }),
     );
     addTearDown(api.close);
+    await api.verifyCode('challenge', '123456');
     await t.pumpWidget(
       MaterialApp(
         theme: appTheme(),
@@ -92,9 +99,6 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    await t.enterText(find.byType(TextField).first, 'alice');
-    await t.enterText(find.byType(TextField).last, 'unit-test-phrase');
-    await tap('Sign in');
     expect(find.text('@sana'), findsOneWidget);
     await t.tap(find.byType(Checkbox));
     await t.pumpAndSettle();
@@ -106,7 +110,7 @@ void main() {
     expect(find.text('Book'), findsOneWidget);
     await t.tap(find.byTooltip('Sign out'));
     await t.pumpAndSettle();
-    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Sign in by phone to continue.'), findsOneWidget);
     expect(api.signedIn, isFalse);
     expect(t.takeException(), isNull);
   }, skip: !CampusApi.enabled);

@@ -4,4 +4,6 @@ Keep README.md current with each feature, design, configuration and build change
 
 Run `python -m tool.update_readme` after changing the Flutter manifest, sheet source, palette or API. Document any new endpoint in `tool/update_readme.py`. Verify the result with `python -m tool.update_readme --check` and the tests listed in README.md.
 
-Keep downloaded timetable data, local accounts, database files and standalone builds out of Git. Preserve local schedule overrides and the separation between section comparison and opt-in Campus sharing.
+Keep downloaded timetable data, credentials, phone numbers, database files and compiled builds out of Git. Preserve personal schedule overrides. Private section labels belong only to the account planner. Use authenticated profile nicknames for all chats and membership checks.
+
+Verify phone sign-in, account isolation and sign-out when changing authentication or persistence. Mock SMS delivery only in isolated tests. Keep the production server free of fixed codes and test login paths. Document new service configuration and any data migration in README.md.
