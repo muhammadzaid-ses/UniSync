@@ -1,0 +1,840 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'editors.dart';
+import 'planner.dart';
+import 'widgets.dart';
+
+const storeKey = 'pk.unisync.planner.v1';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final store = SharedPreferencesAsync();
+  var plan = Planner.example();
+  var temporary = false;
+  try {
+    final saved = await store.getString(storeKey);
+    if (saved != null) plan = Planner.decode(saved);
+  } catch (_) {
+    temporary = true;
+  }
+  runApp(
+    UniSync(
+      plan,
+      save: temporary ? null : (data) => store.setString(storeKey, data),
+      temporary: temporary,
+    ),
+  );
+}
+
+class UniSync extends StatelessWidget {
+  final Planner plan;
+  final Future<void> Function(String data)? save;
+  final bool temporary;
+  const UniSync(this.plan, {super.key, this.save, this.temporary = false});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    title: 'UniSync',
+    theme: appTheme(),
+    home: Workspace(plan, save, temporary),
+  );
+}
+
+class Workspace extends StatefulWidget {
+  final Planner plan;
+  final Future<void> Function(String data)? save;
+  final bool temporary;
+  const Workspace(this.plan, this.save, this.temporary, {super.key});
+  @override
+  State<Workspace> createState() => _WorkspaceState();
+}
+
+class _WorkspaceState extends State<Workspace> {
+  late Planner p = widget.plan;
+  late bool temporary = widget.temporary;
+  int tab = 0, member = 0;
+  Future<void> written = Future.value();
+  final scroll = ScrollController();
+  static const pages = ['Find time', 'Timetable', 'Sessions'];
+  static const icons = [
+    Icons.groups_2_outlined,
+    Icons.calendar_view_week_outlined,
+    Icons.event_available_outlined,
+  ];
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void update(VoidCallback mutate) {
+    setState(mutate);
+    final snapshot = p.encode();
+    if (widget.save == null || temporary) return;
+    written = written.then((_) => widget.save!(snapshot)).catchError((
+      Object e,
+    ) {
+      if (mounted) setState(() => temporary = true);
+    });
+  }
+
+  void showTab(int index) {
+    setState(() => tab = index);
+    if (scroll.hasClients) scroll.jumpTo(0);
+  }
+
+  void tell(String text) {
+    final messages = ScaffoldMessenger.of(context);
+    messages.clearSnackBars();
+    messages.showSnackBar(
+      SnackBar(
+        content: Text(text),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> edit({Booking? old, Span? slot}) async {
+    final result = await showDialog<Object>(
+      context: context,
+      builder: (_) => BookingEditor(p, member, previous: old, slot: slot),
+    );
+    if (!mounted || result == null) return;
+    update(() {
+      if (old != null) p.entries.remove(old);
+      if (result is Booking) {
+        p.entries.add(result);
+        p.day = result.day;
+      }
+    });
+    if (result is Booking && result.session && old == null) {
+      showTab(2);
+      tell('Weekly session saved');
+    }
+  }
+
+  Future<void> copyInvite(Booking b) async {
+    final text = p.invite(b);
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (mounted) tell('Invite copied');
+    } catch (_) {
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (_) => FormBox('Copy invite', [SelectableText(text)]),
+        );
+      }
+    }
+  }
+
+  Future<void> group() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, refresh) {
+          Future<void> rename(int? id) async {
+            final name = await showDialog<String>(
+              context: ctx,
+              builder: (_) => NameEditor(p, id),
+            );
+            if (!ctx.mounted || !mounted || name == null) return;
+            update(() {
+              if (id == null) {
+                member = p.addPerson(name);
+              } else {
+                p.names[id] = name;
+              }
+            });
+            if (id == null) {
+              Navigator.pop(ctx);
+              showTab(1);
+              tell('Add classes for $name');
+            } else {
+              refresh(() {});
+            }
+          }
+
+          return FormBox('Manage group', [
+            Text(
+              'All timetables stay on this device. Add each person’s classes before planning together.',
+              style: type(14, weight: 500, color: secondary),
+            ),
+            gap(12),
+            for (final id in p.names.keys)
+              Row(
+                children: [
+                  Face(id, p.names[id]!),
+                  space(10),
+                  Expanded(
+                    child: Text(
+                      '${p.names[id]}${id == 0 ? ' (you)' : ''}',
+                      style: type(15),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Rename ${p.names[id]}',
+                    onPressed: () => rename(id),
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                  ),
+                  if (id != 0)
+                    IconButton(
+                      tooltip: 'Remove ${p.names[id]}',
+                      onPressed: () async {
+                        final ok = await confirm(
+                          ctx,
+                          'Remove ${p.names[id]}?',
+                          'Their classes will be deleted and their name removed from sessions.',
+                          'Remove',
+                        );
+                        if (ok && mounted && ctx.mounted) {
+                          update(() {
+                            p.removePerson(id);
+                            if (member == id) member = 0;
+                          });
+                          refresh(() {});
+                        }
+                      },
+                      icon: const Icon(
+                        Icons.remove_circle_outline,
+                        size: 20,
+                        color: warning,
+                      ),
+                    ),
+                ],
+              ),
+            gap(14),
+            FilledButton.icon(
+              onPressed: () => rename(null),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add classmate'),
+            ),
+          ]);
+        },
+      ),
+    );
+  }
+
+  Future<void> options(String action) async {
+    if (action == 'group') {
+      await group();
+      return;
+    }
+    if (action == 'about') {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => FormBox('About UniSync', [
+          Text(
+            'Plan recurring study sessions in Pakistan time. The planner checks 8 AM to 6 PM. Dots under each day count matching breaks, up to three. Empty timetable space counts as free.',
+            style: type(14, weight: 500),
+          ),
+          gap(14),
+          Text(
+            'Schedules are stored on this device. There are no live accounts or automatic notifications. Only the session details go into a copied invite.',
+            style: type(14, weight: 500),
+          ),
+          gap(14),
+          Text(
+            'The sample group and classes are fictional. UniSync is an independent student project.',
+            style: type(13, color: secondary),
+          ),
+        ]),
+      );
+      return;
+    }
+    final fresh = action == 'fresh';
+    final ok = await confirm(
+      context,
+      fresh ? 'Start fresh?' : 'Load sample week?',
+      'This replaces all local people, classes and sessions. You cannot undo this.',
+      fresh ? 'Start fresh' : 'Load sample',
+    );
+    if (!mounted || !ok) return;
+    update(() {
+      p = fresh ? Planner.empty(p.names[0]!) : Planner.example();
+      member = 0;
+    });
+    showTab(fresh ? 1 : 0);
+  }
+
+  Widget navigation(bool wide) => Row(
+    mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max,
+    children: [
+      for (int i = 0; i < 3; i++)
+        if (wide)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: TextButton.icon(
+              onPressed: () => showTab(i),
+              icon: Icon(icons[i], size: 21),
+              label: Text(pages[i]),
+              style: TextButton.styleFrom(
+                foregroundColor: i == tab ? pine : secondary,
+                backgroundColor: i == tab
+                    ? const Color(0xffdef4e9)
+                    : Colors.transparent,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 15,
+                ),
+              ),
+            ),
+          )
+        else
+          Expanded(
+            child: Semantics(
+              selected: tab == i,
+              button: true,
+              child: InkWell(
+                onTap: () => showTab(i),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 190),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 4,
+                          horizontal: 18,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: curve(30),
+                          color: tab == i ? mint : Colors.transparent,
+                        ),
+                        child: Icon(
+                          icons[i],
+                          color: tab == i ? pine : secondary,
+                          size: 23,
+                        ),
+                      ),
+                      gap(3),
+                      Text(
+                        pages[i],
+                        style: type(
+                          12,
+                          color: tab == i ? pine : secondary,
+                          weight: tab == i ? 800 : 600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+    ],
+  );
+  Widget header(bool wide) => Row(
+    children: [
+      const Expanded(
+        flex: 3,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Brand(),
+        ),
+      ),
+      if (wide)
+        Expanded(
+          flex: 6,
+          child: FittedBox(fit: BoxFit.scaleDown, child: navigation(true)),
+        ),
+      Expanded(
+        flex: 3,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: PopupMenuButton<String>(
+            tooltip: 'Workspace options',
+            onSelected: options,
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'group', child: Text('Manage group')),
+              const PopupMenuItem(value: 'about', child: Text('How it works')),
+              const PopupMenuDivider(),
+              const PopupMenuItem(value: 'fresh', child: Text('Start fresh')),
+              const PopupMenuItem(
+                value: 'sample',
+                child: Text('Load sample week'),
+              ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Text(
+                    p.demo ? 'Demo week' : 'My week',
+                    style: type(13, color: secondary),
+                  ),
+                  space(9),
+                  Face(0, p.names[0]!, size: 34),
+                  space(2),
+                  const Icon(
+                    Icons.expand_more_rounded,
+                    size: 18,
+                    color: secondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget title(String text, [Widget? trailing]) => Row(
+    children: [
+      Expanded(
+        child: FittedBox(
+          alignment: Alignment.centerLeft,
+          fit: BoxFit.scaleDown,
+          child: Text(text, style: type(30, weight: 800, spacing: -1.1)),
+        ),
+      ),
+      if (trailing != null) ...[space(8), trailing],
+    ],
+  );
+  Widget lengthPicker() => PopupMenuButton<int>(
+    tooltip: 'Minimum free time',
+    initialValue: p.minimum,
+    onSelected: (v) => update(() => p.minimum = v),
+    itemBuilder: (_) => [
+      for (final m in [30, 45, 60, 90, 120])
+        PopupMenuItem(
+          value: m,
+          child: Text('At least $m min', style: type(14)),
+        ),
+    ],
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: white,
+        borderRadius: curve(22),
+        border: Border.all(color: rule),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.schedule_rounded, size: 17, color: pine),
+          space(6),
+          Text('${p.minimum} min', style: type(13, color: pine, weight: 800)),
+          space(4),
+          const Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: pine),
+        ],
+      ),
+    ),
+  );
+  Widget days({bool dots = true}) =>
+      Days(p, (i) => update(() => p.day = i), showMatches: dots);
+
+  Widget finder(bool wide) {
+    final free = p.free(p.day);
+    final best = free.isEmpty
+        ? null
+        : free.reduce((a, b) => a.minutes >= b.minutes ? a : b);
+    final others = free.where((b) => b != best).toList();
+    final availability = Availability(
+      p,
+      free,
+      (id) => update(() {
+        if (!p.selected.remove(id)) p.selected.add(id);
+      }),
+      group,
+    );
+    final missing = p.selected
+        .where(
+          (id) => !p.entries.any((b) => !b.session && b.members.contains(id)),
+        )
+        .toList();
+    final hero = MatchCard(
+      p,
+      best,
+      () => best == null
+          ? update(() => p.day = (p.day + 1) % 7)
+          : edit(slot: best),
+    );
+    final more = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (others.isNotEmpty) ...[
+          gap(21),
+          Text('Other free times', style: type(18, weight: 800, spacing: -.5)),
+          gap(11),
+          for (final span in others)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Panel(
+                pad: 0,
+                child: ListTile(
+                  onTap: () => edit(slot: span),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 4,
+                  ),
+                  leading: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xffe7f6ee),
+                      borderRadius: curve(12),
+                    ),
+                    child: const Icon(
+                      Icons.access_time_rounded,
+                      color: accent,
+                      size: 22,
+                    ),
+                  ),
+                  title: Text(span.label, style: type(16, weight: 800)),
+                  subtitle: Text(
+                    lengthLabel(span.minutes),
+                    style: type(13, color: secondary, weight: 500),
+                  ),
+                  trailing: const Icon(
+                    Icons.add_circle_outline_rounded,
+                    color: accent,
+                  ),
+                ),
+              ),
+            ),
+        ],
+        gap(10),
+        Text(
+          'Weekly availability  ·  8 AM to 6 PM  ·  PKT',
+          textAlign: TextAlign.center,
+          style: type(12, color: secondary, weight: 600),
+        ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        title('Find time', lengthPicker()),
+        gap(16),
+        days(),
+        gap(wide ? 22 : 16),
+        if (missing.isNotEmpty) ...[
+          Panel(
+            pad: 14,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'No classes entered for ${missing.map((id) => p.names[id]).join(", ")}. Empty hours count as free.',
+                  style: type(14, color: secondary),
+                ),
+                TextButton(
+                  onPressed: () {
+                    member = missing.first;
+                    showTab(1);
+                  },
+                  child: const Text('Add classes'),
+                ),
+              ],
+            ),
+          ),
+          gap(14),
+        ],
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [hero, more],
+                ),
+              ),
+              space(22),
+              Expanded(child: availability),
+            ],
+          )
+        else ...[
+          hero,
+          gap(16),
+          availability,
+          more,
+        ],
+      ],
+    );
+  }
+
+  Widget empty(String text, IconData icon, String label, VoidCallback action) =>
+      Panel(
+        child: Column(
+          children: [
+            gap(12),
+            Icon(icon, color: accent, size: 38),
+            gap(10),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: type(15, weight: 600),
+            ),
+            gap(12),
+            TextButton(onPressed: action, child: Text(label)),
+            gap(6),
+          ],
+        ),
+      );
+  Widget bookingRow(Booking b) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Panel(
+      pad: 16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: b.session ? mint : swatches[member % swatches.length],
+                  borderRadius: curve(14),
+                ),
+                child: Icon(
+                  b.session ? Icons.groups_outlined : Icons.menu_book_rounded,
+                  color: ink,
+                ),
+              ),
+              space(13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(b.title, style: type(17, weight: 800)),
+                    gap(3),
+                    Text(
+                      b.label,
+                      style: type(14, color: secondary, weight: 600),
+                    ),
+                    if (b.room.isNotEmpty)
+                      Text(
+                        b.room,
+                        style: type(13, color: secondary, weight: 600),
+                      ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Edit ${b.title}',
+                onPressed: () => edit(old: b),
+                icon: const Icon(Icons.edit_outlined, color: pine, size: 20),
+              ),
+            ],
+          ),
+          if (b.session) ...[
+            gap(12),
+            const Divider(height: 1, color: rule),
+            gap(6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    b.members.map((id) => p.names[id]).join(', '),
+                    style: type(13, color: secondary),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => copyInvite(b),
+                  icon: const Icon(Icons.copy_rounded, size: 17),
+                  label: const Text('Copy invite'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+
+  Widget timetable() {
+    final entries = p.forMember(member, p.day);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        title(
+          'Timetable',
+          TextButton.icon(
+            onPressed: group,
+            icon: const Icon(Icons.group_add_outlined, size: 19),
+            label: const Text('Manage'),
+          ),
+        ),
+        gap(12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final id in p.names.keys)
+              ChoiceChip(
+                selected: member == id,
+                avatar: Face(id, p.names[id]!, size: 24),
+                showCheckmark: false,
+                label: Text(
+                  id == 0 ? 'You' : p.names[id]!,
+                  overflow: TextOverflow.ellipsis,
+                  style: type(
+                    13,
+                    weight: 800,
+                    color: member == id ? white : ink,
+                  ),
+                ),
+                backgroundColor: white,
+                selectedColor: pine,
+                side: BorderSide(color: member == id ? pine : rule),
+                onSelected: (_) => setState(() => member = id),
+              ),
+          ],
+        ),
+        gap(13),
+        days(dots: false),
+        gap(22),
+        Row(
+          children: [
+            Expanded(
+              child: Text(weekdays[p.day], style: type(20, weight: 800)),
+            ),
+            FilledButton.icon(
+              onPressed: () => edit(),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Add class'),
+            ),
+          ],
+        ),
+        gap(14),
+        if (entries.isEmpty)
+          empty(
+            'Nothing scheduled for ${p.names[member]} on ${weekdays[p.day]}.',
+            Icons.calendar_today_outlined,
+            'Find a shared break',
+            () => showTab(0),
+          )
+        else
+          ...entries.map(bookingRow),
+        gap(12),
+        Text(
+          'Classes and sessions repeat every week.',
+          textAlign: TextAlign.center,
+          style: type(13, color: secondary, weight: 500),
+        ),
+      ],
+    );
+  }
+
+  Widget sessions() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        title(
+          'Sessions',
+          TextButton.icon(
+            onPressed: () => showTab(0),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Plan session'),
+          ),
+        ),
+        gap(9),
+        Text(
+          'Weekly study plans saved on this device.',
+          style: type(14, color: secondary, weight: 500),
+        ),
+        gap(20),
+        if (!p.entries.any((b) => b.session))
+          empty(
+            'Your study sessions will appear here.',
+            Icons.event_available_rounded,
+            'Find a time',
+            () => showTab(0),
+          ),
+        for (int d = 0; d < 7; d++)
+          if (p.entries.any((b) => b.day == d && b.session)) ...[
+            Text(weekdays[d], style: type(18, weight: 800)),
+            gap(10),
+            ...p.forMember(0, d).where((b) => b.session).map(bookingRow),
+            gap(10),
+          ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 860;
+    final inset = wide
+        ? 32.0
+        : MediaQuery.sizeOf(context).width < 360
+        ? 13.0
+        : 20.0;
+    final width = wide ? 1070.0 : 610.0;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                color: white,
+                border: Border(bottom: BorderSide(color: rule)),
+              ),
+              alignment: Alignment.center,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: width),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: inset,
+                    vertical: wide ? 14 : 8,
+                  ),
+                  child: header(wide),
+                ),
+              ),
+            ),
+            if (temporary)
+              Padding(
+                padding: const EdgeInsets.all(10),
+                child: Text(
+                  'Local storage unavailable. Changes will last only for this visit.',
+                  style: type(13, color: warning),
+                ),
+              ),
+            Expanded(
+              child: SingleChildScrollView(
+                controller: scroll,
+                child: Center(
+                  child: Container(
+                    constraints: BoxConstraints(
+                      maxWidth: wide && tab != 0 ? 720 : width,
+                    ),
+                    padding: EdgeInsets.fromLTRB(
+                      inset,
+                      wide ? 30 : 20,
+                      inset,
+                      28,
+                    ),
+                    child: switch (tab) {
+                      0 => finder(wide),
+                      1 => timetable(),
+                      _ => sessions(),
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: wide
+          ? null
+          : DecoratedBox(
+              decoration: const BoxDecoration(
+                color: white,
+                border: Border(top: BorderSide(color: rule)),
+              ),
+              child: SafeArea(top: false, child: navigation(false)),
+            ),
+    );
+  }
+}
