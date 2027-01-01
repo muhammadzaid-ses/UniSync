@@ -51,3 +51,29 @@ To reproduce the optional offline HTML preview, run `python3 tool/pack_preview.p
 The planner sorts the selected people's busy intervals and scans them once to find empty ranges. It accepts adjacent commitments, merges overlapping blocks and returns all gaps meeting the minimum duration. The longest matching break wins, with the earlier break winning ties. The scheduling algorithm runs in O(n log n) time for n selected commitments on a day.
 
 The Manrope font license is included in assets/OFL.txt. See PRODUCT.md for the proposed pilot and future features.
+
+## Import a week
+
+Open **Timetable**, pick the person, and tap **Import classes**. Paste one class per line, review the week, and save the batch. Include the section in the course name and separate the room with a vertical bar.
+
+```text
+Mon 08:30-10:00 Data Structures (SE-A) | C-301
+Wednesday 01:00 PM-02:30 PM Algebra | A-203
+```
+
+Use 24-hour or explicit AM/PM times throughout each range. Check every row before saving. The parser flags clashes, invalid ranges and missing days. Blank lines are ignored.
+
+## Optional campus server
+
+For a development build with screenshot recognition, install Python 3.12 and Tesseract with English language data. Run these commands from the repository root.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r server/requirements.txt
+python -m unittest discover -s server
+flutter build web --no-web-resources-cdn --dart-define=UNISYNC_API=/api
+python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. The scanner sends a selected PNG or JPEG to this server after confirmation. Crop to a list of rows. A dense timetable grid can require manual correction. Images are processed in memory with a 5 MB and 12 megapixel limit. On a phone build, supply the full HTTPS API address including `/api` instead. Without the build flag the app uses offline text entry only. Keep this development server private.

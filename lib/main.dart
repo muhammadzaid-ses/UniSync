@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'api.dart';
 import 'editors.dart';
+import 'import_dialog.dart';
 import 'planner.dart';
 import 'widgets.dart';
 
@@ -58,6 +60,7 @@ class _WorkspaceState extends State<Workspace> {
   late bool temporary = widget.temporary;
   int tab = 0, member = 0;
   Future<void> written = Future.value();
+  final api = CampusApi();
   final scroll = ScrollController();
   static const pages = ['Find time', 'Timetable', 'Sessions'];
   static const icons = [
@@ -67,6 +70,7 @@ class _WorkspaceState extends State<Workspace> {
   ];
   @override
   void dispose() {
+    api.close();
     scroll.dispose();
     super.dispose();
   }
@@ -652,6 +656,21 @@ class _WorkspaceState extends State<Workspace> {
     ),
   );
 
+  Future<void> importClasses() async {
+    final classes = await showDialog<List<Booking>>(
+      context: context,
+      builder: (_) => ImportDialog(p, member, api),
+    );
+    if (!mounted || classes == null || classes.isEmpty) return;
+    update(() {
+      p.entries.addAll(classes);
+      p.day = classes.first.day;
+    });
+    tell(
+      'Added ${classes.length} weekly ${classes.length == 1 ? "class" : "classes"}',
+    );
+  }
+
   Widget timetable() {
     final entries = p.forMember(member, p.day);
     return Column(
@@ -691,7 +710,16 @@ class _WorkspaceState extends State<Workspace> {
               ),
           ],
         ),
-        gap(13),
+        gap(12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: importClasses,
+            icon: const Icon(Icons.playlist_add_rounded),
+            label: const Text('Import classes'),
+          ),
+        ),
+        gap(6),
         days(dots: false),
         gap(22),
         Row(
