@@ -13,19 +13,22 @@ Start with one project group whose members attend different sections. The goal i
 
 Track setup time separately from time spent finding a slot. A fast search cannot compensate for a long setup process. If users routinely add classes incorrectly, improve entry before building more features.
 
-## Proposed next releases
+## Pilot checks
 
-| Priority | Feature | Acceptance check |
+| Area | Available in the pilot | Open question |
 | --- | --- | --- |
-| 1 | Timetable screenshot import | Extract course, section, day, time and room. Flag uncertain fields and ask for approval before saving. Let students correct one row without rescanning. |
-| 2 | Private group sync | Each member controls their own timetable and can share only busy intervals. Verify that another member cannot fetch course names, rooms or raw uploads. Allow leaving a group and revoking access. |
-| 3 | Assignment deadlines | Add due dates and optional reminders, then show available study blocks before each deadline. |
-| 4 | Attendance and GPA | Let users configure their own course thresholds, credit hours and grading scale. Explain each estimate and avoid implying access to official records. |
+| Timetable setup | Bulk text entry and optional screenshot OCR with review | How often do students have to correct rows from real FAST timetables? |
+| Friends | One-use invites, busy-time snapshots and revocation | Do students remember to refresh shared hours after sections change? |
+| Study | Exam and assignment deadlines, personal study windows, attendance and GPA | Would reminders help more than reserving one-off study blocks? |
+| Campus | Four discussion categories, replies and author deletion | Which categories need moderation or expiry first? |
+| Tutor | Optional question interface for a server-local model | Can a faculty reviewer confirm the quality of examples and explanations? |
 
-### AI and visual design
+## Before a wider launch
 
-Use OCR to read timetable screenshots and a layout model to associate each text block with its weekday and time. A short animation could move recognized classes into the weekly grid. Provide an instant reduced-motion option. Prefer local processing and request consent before any upload. Keep the actual scheduling calculations deterministic and testable.
+Test native file selection and persistence on Android and iOS. Run an accessibility review with large text and reduced motion. Check real timetable layouts with consent, and measure OCR errors separately from time-range parsing errors.
+
+Before opening accounts to the public, add identity verification, account recovery and deletion, reporting and moderation, and a retention policy. Validate a signed Android release on physical devices before a Play Store submission.
 
 ### Business hypothesis
 
-Keep basic scheduling free for students. After a successful student pilot, ask society organizers whether they would pay for recurring event planning, attendance summaries or multiple committee calendars. Test interest with actual organizers before building paid features.
+Keep basic scheduling free for students. After a successful pilot, ask society organizers whether they would pay for recurring event planning, attendance summaries or multiple committee calendars. Test interest with actual organizers before building paid features.
