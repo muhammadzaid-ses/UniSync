@@ -65,7 +65,7 @@ def phone_key(phone):
     return hmac.new(secret.encode(), phone.encode(), hashlib.sha256).hexdigest()
 
 
-def verify_provider(action, fields):
+def provider_config():
     account = os.getenv("TWILIO_ACCOUNT_SID", "")
     token = os.getenv("TWILIO_AUTH_TOKEN", "")
     service = os.getenv("TWILIO_VERIFY_SERVICE_SID", "")
@@ -74,7 +74,22 @@ def verify_provider(action, fields):
         and token
         and re.fullmatch(r"VA[\da-fA-F]{32}", service)
     ):
+        return None
+    return account, token, service
+
+
+@router.get("/auth/status")
+def sms_status():
+    """Check configuration only. No provider request, account lookup or secret values."""
+    configured = len(os.environ.get("UNISYNC_PHONE_KEY", "")) >= 32 and provider_config() is not None
+    return {"configured": configured}
+
+
+def verify_provider(action, fields):
+    config = provider_config()
+    if config is None:
         raise unavailable()
+    account, token, service = config
     try:
         response = httpx.post(
             f"https://verify.twilio.com/v2/Services/{service}/{action}",
@@ -98,6 +113,8 @@ def verify_provider(action, fields):
 
 @router.post("/auth/send")
 def send(data: Phone, request: Request):
+    if not sms_status()["configured"]:
+        raise unavailable()
     key = phone_key(data.phone)
     campus.limit("send", request.client.host, 8)
     now = int(time())

@@ -10,6 +10,7 @@ README = ROOT / "README.md"
 
 # Each new endpoint needs a short reader-facing description before release.
 ENDPOINTS = {
+    "GET /api/auth/status": "Check whether the server has SMS settings without sharing a number or sending a code.",
     "POST /api/auth/send": "Request an SMS and receive a temporary challenge.",
     "POST /api/auth/verify": "Exchange a challenge and valid code for a session or setup ticket.",
     "POST /api/auth/profile": "Redeem a setup ticket to claim a unique nickname once.",
@@ -79,6 +80,8 @@ def render(text):
     version = find(r"^version: (.+)$", "pubspec.yaml")
     sdk = find(r'^  sdk: "(.+)"$', "pubspec.yaml")
     text = replace(text, "build", f"**App version** `{version}` · **Dart SDK** `{sdk}`")
+    origin = find(r"pilotOrigin =\s*'(https://[a-zA-Z0-9.-]+)'", "lib/api.dart")
+    text = replace(text, "pilot", f"[Open UniSync]({origin}/) · [SMS configuration]({origin}/api/auth/status)")
     rows = ["| Colour | Hex | Use |", "| --- | --- | --- |"]
     for name, label, use in [
         ("beige", "Beige", "Page backgrounds and light paper surfaces"),

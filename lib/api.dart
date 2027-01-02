@@ -14,9 +14,11 @@ class ApiError implements Exception {
 
 /// One client per login. Tokens are held in memory and never written to disk.
 class CampusApi {
+  static const pilotOrigin =
+      'https://unisync-production-c5b564a6.up.railway.app';
   static const root = String.fromEnvironment(
     'UNISYNC_API',
-    defaultValue: kIsWeb ? '/api' : '',
+    defaultValue: kIsWeb ? '/api' : '$pilotOrigin/api',
   );
   static const enabled = root != '';
   final http.Client client;
@@ -114,8 +116,16 @@ class CampusApi {
     }
   }
 
-  Future<Map<String, dynamic>> requestCode(String phone) =>
-      send('auth/send', data: {'phone': phone});
+  Future<Map<String, dynamic>> requestCode(String phone) async {
+    // Keep the number on the phone until the server has SMS configured.
+    final status = await send('auth/status');
+    if (status['configured'] != true) {
+      throw const ApiError(
+        'SMS sign-in has not been set up on this server yet.',
+      );
+    }
+    return send('auth/send', data: {'phone': phone});
+  }
 
   /// A new account returns a short-lived, single-use profile setup ticket.
   Future<String?> verifyCode(String challenge, String code) async {

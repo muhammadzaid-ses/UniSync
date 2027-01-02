@@ -22,6 +22,34 @@ const session = {
 };
 
 void main() {
+  test(
+    'a server without SMS never receives a phone number from the app',
+    () async {
+      final requests = <http.Request>[];
+      final api = CampusApi(
+        client: MockClient((r) async {
+          requests.add(r);
+          return reply({'configured': false});
+        }),
+      );
+      addTearDown(api.close);
+      await expectLater(
+        api.requestCode('+12025550101'),
+        throwsA(isA<ApiError>()),
+      );
+      final probe = requests.single;
+      expect(probe.method, 'GET');
+      expect(probe.url.path, endsWith('/api/auth/status'));
+      expect(probe.url.query, isEmpty);
+      expect(probe.body, isEmpty);
+      if (!const bool.hasEnvironment('UNISYNC_API')) {
+        expect(probe.url.origin, CampusApi.pilotOrigin);
+        expect(probe.url.scheme, 'https');
+      }
+    },
+    skip: !CampusApi.enabled,
+  );
+
   test('Pakistani and international numbers use one canonical form', () {
     expect(normalizePhone('0300 123 4567'), '+923001234567');
     expect(normalizePhone('92-300-1234567'), '+923001234567');
@@ -51,6 +79,9 @@ void main() {
     var opened = false;
     final api = CampusApi(
       client: MockClient((r) async {
+        if (r.url.path.endsWith('/auth/status')) {
+          return reply({'configured': true});
+        }
         final data = jsonDecode(r.body);
         switch (r.url.pathSegments.last) {
           case 'send':

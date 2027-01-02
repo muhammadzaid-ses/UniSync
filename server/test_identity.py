@@ -109,6 +109,24 @@ class IdentityTest(unittest.TestCase):
             self.assertEqual(self.client.get("/api/" + path).status_code, 401)
         self.assertEqual(self.client.post("/api/scan", content=b"bad").status_code, 401)
 
+    def test_sms_configuration_probe_is_private_and_never_sends(self):
+        response = self.client.get("/api/auth/status")
+        self.assertEqual(response.json(), {"configured": True})
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        for name in (
+            "UNISYNC_PHONE_KEY",
+            "TWILIO_ACCOUNT_SID",
+            "TWILIO_VERIFY_SERVICE_SID",
+            "TWILIO_AUTH_TOKEN",
+        ):
+            with patch.dict(os.environ, {name: ""}):
+                self.assertEqual(self.client.get("/api/auth/status").json(), {"configured": False})
+                result = self.client.post("/api/auth/send", json={"phone": "+12025550101"})
+                self.assertEqual(result.status_code, 503)
+        with campus.connection() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM phone_requests").fetchone()[0], 0)
+        self.mock.assert_not_called()
+
     def test_only_an_approved_matching_check_opens_an_account(self):
         challenge = self.challenge()
         self.mock.side_effect = None

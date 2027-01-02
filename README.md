@@ -12,6 +12,12 @@
 
 <!-- end build -->
 
+<!-- begin pilot -->
+
+[Open UniSync](https://unisync-production-c5b564a6.up.railway.app/) · [SMS configuration](https://unisync-production-c5b564a6.up.railway.app/api/auth/status)
+
+<!-- end pilot -->
+
 [Phone sign-in](#phone-sign-in) · [Chats](#chats-and-groups) · [Timetables](#compare-two-timetables) · [Deployment](#deploy-the-server) · [API](#api-reference) · [Tests](#check-the-build)
 
 <p align="center">
@@ -21,7 +27,7 @@
   <img width="24%" src="docs/screens/room.png" alt="A study group arranging a library meeting">
 </p>
 
-**Pilot status.** This version requires a running server with persistent storage and a configured SMS provider. The screenshots show the running web client with fictional accounts and a simulated SMS provider. The test suite sends no real texts. Live carrier delivery and signed native builds on physical phones still need testing.
+**Pilot status.** The web app and native builds share the Railway server. The server uses a persistent volume mounted at `/data` and can sleep when idle. Opening the app may take a moment after a quiet period. SMS configuration returns `{"configured":false}` while provider settings are missing. UniSync checks this before transmitting a phone number. A true result checks configuration only. It cannot confirm carrier delivery. The screenshots show the running web client with fictional accounts and a simulated SMS provider. The test suite sends no real texts. Live carrier delivery and signed native builds on physical phones still need testing.
 
 ## Phone sign-in
 
@@ -178,7 +184,7 @@ Use one Linux x86-64 container with a persistent volume, an HTTPS domain and out
 | `UNISYNC_PHONE_KEY` | Server secret | Stable random key of at least 32 characters used to match phone numbers to accounts |
 | `UNISYNC_DATABASE` | Server environment | Persistent SQLite file. The image uses `/data/unisync.sqlite3`. Local Python defaults to `campus.sqlite3`. |
 | `PORT` | Container environment | HTTP listener behind the host’s HTTPS proxy. Defaults to 8000. |
-| `UNISYNC_API` | Flutter build flag | Web uses `/api` on the same origin. Native builds need the full HTTPS address ending in `/api`. |
+| `UNISYNC_API` | Flutter build flag | Web uses `/api` on the same origin. Native builds default to the UniSync pilot. Override with a full HTTPS address ending in `/api` when self-hosting. |
 | `UNISYNC_SHEET_ID` | Flutter build flag or Docker build argument, and server environment | Use the same public sheet ID on both sides when FAST changes files. |
 | `UNISYNC_TUTOR_MODEL` | Server environment | Optional local Ollama model. Leave unset to hide Tutor. |
 
@@ -213,7 +219,7 @@ Open [localhost](http://127.0.0.1:8000/) in a browser. The login screen loads wi
 
 For a connected archive, run `python tool/pack_preview.py` after building. Extract `build/UniSync-server.zip` on the target host, install its server requirements, configure secrets and start Uvicorn from the extracted root. The standalone offline HTML preview belongs to the previous release.
 
-For a native phone connected to a development machine, substitute your deployed server URL and run the following command.
+For the UniSync pilot, connect your phone to a development machine and run `flutter run`. For your own deployment, substitute your server URL in the following command.
 
 ```sh
 flutter run --dart-define=UNISYNC_API=https://your-host.example/api
@@ -228,7 +234,7 @@ flutter run --dart-define=UNISYNC_API=https://your-host.example/api
 
 ## API reference
 
-All routes below use JSON except the raw image upload and the timetable response. Use `Authorization: Bearer <token>` on protected requests. The three public authentication endpoints require a number, a challenge with a code, or a single-use setup ticket respectively. The interactive schema is available at `/docs` on the running server.
+All routes below use JSON except the raw image upload and the timetable response. Use `Authorization: Bearer <token>` on protected requests. The public status endpoint returns only a configuration flag. The three authentication POST endpoints require a number, a challenge with a code, or a single-use setup ticket respectively. The interactive schema is available at `/docs` on the running server.
 
 <!-- begin routes -->
 
@@ -237,6 +243,7 @@ All routes below use JSON except the raw image upload and the timetable response
 | `POST /api/accept` | Yes | Redeem a friend code. |
 | `POST /api/auth/profile` | No | Redeem a setup ticket to claim a unique nickname once. |
 | `POST /api/auth/send` | No | Request an SMS and receive a temporary challenge. |
+| `GET /api/auth/status` | No | Check whether the server has SMS settings without sharing a number or sending a code. |
 | `POST /api/auth/verify` | No | Exchange a challenge and valid code for a session or setup ticket. |
 | `POST /api/availability` | Yes | Replace the shared busy intervals or stop sharing with `null`. |
 | `GET /api/chats` | Yes | List your conversations and pending group invitations. |
@@ -308,7 +315,7 @@ Tests run with temporary databases and simulated provider responses. They cover 
 
 1. Document changes to user flows, settings, storage and limitations with the implementation. Keep the [pilot plan](PRODUCT.md) aligned with the current release.
 2. After a visual change, capture the affected screens from the running connected build and replace the corresponding files in [docs/screens](docs/screens). Use fictional student details. For the examples above, choose 2025 SE-A, add SE-B, then compare on Monday. Use the sample week for Study and Sessions.
-3. Run `python -m tool.update_readme` from the project root with the server dependencies installed. It refreshes the version, SDK constraint, source link, colour table and API routes. Describe new routes in [tool/update_readme.py](tool/update_readme.py).
+3. Run `python -m tool.update_readme` from the project root with the server dependencies installed. It refreshes the version, SDK constraint, pilot and sheet links, colour table and API routes. Describe new routes in [tool/update_readme.py](tool/update_readme.py).
 4. Run the checks above before committing. [Documentation tests](server/test_docs.py) catch stale generated sections and broken local links. Review the walkthroughs and screenshots manually.
 
 See the [repository instructions](AGENTS.md) for future updates.
